@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Repeticiones AoE2</title>
+<meta name="theme-color" content="#16130f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --fondo: #16130f; --texto: #1c1f24; --tarjeta: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; font: 17px/1.5 system-ui, sans-serif; background: var(--fondo); color: var(--texto);
+         padding: max(24px, env(safe-area-inset-top)) 16px 24px; }
+  h1 { margin: 0 0 16px; }
+  .tarjeta { background: var(--tarjeta); border-radius: 14px; padding: 16px; }
+</style>
+</head>
+<body>
+<h1>Repeticiones AoE2</h1>
+<div class="tarjeta">
+  <p>Tu app nueva. Edita <code>index.html</code> y vuelve a subir con <code>./publicar.sh aoe2-repeticiones</code>.</p>
+</div>
+<script>
+  // Los datos se guardan en el teléfono con localStorage.
+  const guardar = (k, v) => localStorage.setItem('aoe2-repeticiones:' + k, JSON.stringify(v));
+  const leer = (k, def) => JSON.parse(localStorage.getItem('aoe2-repeticiones:' + k) ?? 'null') ?? def;
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

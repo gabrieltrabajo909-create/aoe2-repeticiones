@@ -1,0 +1,4 @@
+android/
+*.apk
+*.zip
+signing-password.txt
