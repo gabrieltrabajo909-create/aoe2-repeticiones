@@ -12,22 +12,40 @@ def ms(td):
     return int(td.total_seconds() * 1000)
 
 
+REBANO = ('sheep', 'goat', 'cow', 'llama', 'turkey', 'pig', 'buffalo', 'goose', 'yak')
+JABALI = ('boar', 'javelina', 'elephant', 'rhino', 'hippo', 'pig, wild', 'bear')
+FIERA = ('wolf', 'lion', 'jaguar', 'tiger', 'crocodile', 'leopard', 'hyena', 'snow leopard', 'bear')
+
+
 def clasificar_gaia(nombre, clase):
+    """Devuelve (tipo, variante) o None."""
     n = (nombre or '').lower()
     if 'gold' in n:
-        return 'oro'
+        return 'oro', ''
     if 'stone' in n:
-        return 'piedra'
+        return 'piedra', ''
     if 'forage' in n or 'fruit bush' in n or 'berry' in n:
-        return 'bayas'
+        return 'bayas', ''
     if 'relic' in n:
-        return 'reliquia'
-    if 'fish' in n or 'shore' in n or 'marlin' in n or 'dorado' in n or 'snapper' in n or 'tuna' in n:
-        return 'pez'
+        return 'reliquia', ''
+    if 'fish' in n or 'shore' in n or 'marlin' in n or 'dorado' in n or 'snapper' in n or 'tuna' in n or 'salmon' in n:
+        return 'pez', ''
     if 'tree' in n or 'bamboo' in n:
-        return 'arbol'
-    if clase == 70 and nombre and not any(x in n for x in ('hawk', 'falcon', 'vulture', 'stork', 'macaw', 'seagull', 'flare')):
-        return 'animal'
+        if 'palm' in n:
+            return 'arbol', 'palmera'
+        if 'pine' in n or 'snow' in n or 'fir' in n or 'cypress' in n or 'conifer' in n:
+            return 'arbol', 'pino'
+        if 'bamboo' in n:
+            return 'arbol', 'bambu'
+        return 'arbol', ''
+    if clase == 70 and nombre and not any(x in n for x in ('hawk', 'falcon', 'vulture', 'stork', 'macaw', 'seagull', 'flare', 'eagle')):
+        if any(x in n for x in FIERA):
+            return 'animal', 'fiera'
+        if any(x in n for x in JABALI):
+            return 'animal', 'jabali'
+        if any(x in n for x in REBANO):
+            return 'animal', 'rebano'
+        return 'animal', 'caza'
     return None
 
 
@@ -78,7 +96,7 @@ def leer(datos):
     for g in m.gaia:
         k = clasificar_gaia(g.name, g.class_id)
         if k and g.position:
-            gaia.append([round(g.position.x, 1), round(g.position.y, 1), k])
+            gaia.append([round(g.position.x, 1), round(g.position.y, 1), k[0], k[1]])
 
     terreno = [t.terrain for t in m.map.tiles]
     # Colores del minimapa del juego para cada terreno (subida, plano, bajada)
@@ -88,7 +106,7 @@ def leer(datos):
         for tid in set(terreno):
             c = ref.get(str(tid), {}).get('colors')
             if c:
-                colores[tid] = [c.get('up'), c.get('level'), c.get('down')]
+                colores[tid] = [c.get('up'), c.get('level'), c.get('down'), ref[str(tid)].get('name', '')]
     except Exception:
         pass
     altura = [t.elevation for t in m.map.tiles]
@@ -122,6 +140,8 @@ def leer(datos):
             eventos.append([t, j, 'mercado', None, None, ('Vende ' if tipo == 'Sell' else 'Compra ') + str(pl.get('resource')), [], None])
         elif tipo == 'Delete':
             eventos.append([t, j, 'borrar', None, None, None, ids, None])
+        elif tipo == 'Repair' and x is not None:
+            eventos.append([t, j, 'mover', x, y, e.param, ids, 'Repair'])
         elif tipo in MUEVEN and x is not None:
             eventos.append([t, j, 'mover', x, y, e.param if tipo != 'Move' else None, ids, tipo])
         elif x is not None:

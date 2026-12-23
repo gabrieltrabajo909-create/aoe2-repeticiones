@@ -49,11 +49,22 @@
   .chip.apagado { opacity: .35; }
   .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   .chip .edad { color: var(--oro); font-weight: 700; font-size: 11px; }
-  #lienzoCaja { position: relative; flex: 0 0 auto; height: min(62vw, 46dvh); touch-action: none; background: #0d0b09; overflow: hidden; }
+  #lienzoCaja { position: relative; flex: 1 1 auto; min-height: 48dvh; touch-action: none; background: #0d0b09; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #botonesMapa { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  #botonesMapa .icono { background: rgba(20,16,12,.75); min-width: 40px; min-height: 36px; }
+  #botonesMapa .apagado { opacity: .45; }
+  #mini { position: absolute; left: 8px; bottom: 8px; width: min(36%, 190px); aspect-ratio: 2 / 1; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; touch-action: none; }
+  #info { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(10,8,6,.88); border: 1px solid var(--borde); padding: 6px 12px; border-radius: 10px; font-size: 14px; max-width: 70%; text-align: center; pointer-events: none; }
+  #cartel { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); background: rgba(10,8,6,.85); border: 2px solid var(--oro); color: var(--texto);
+            padding: 12px 22px; border-radius: 14px; font-size: 19px; font-weight: 800; text-align: center; pointer-events: none; animation: aparecer .35s ease-out; text-shadow: 0 1px 2px #000; }
+  @keyframes aparecer { from { opacity: 0; transform: translate(-50%, -40%) scale(.9); } }
+  body.completo #barra, body.completo #jugadores, body.completo #pestanas, body.completo #panel { display: none; }
+  body.completo #visor { max-width: none; }
+  .leyenda { display: grid; grid-template-columns: 34px 1fr; gap: 8px 10px; align-items: center; margin: 8px 0 14px; }
+  .leyenda canvas { width: 34px; height: 34px; }
   #lienzo { width: 100%; height: 100%; display: block; }
   #reloj { position: absolute; left: 10px; top: 8px; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 8px; font-variant-numeric: tabular-nums; font-weight: 700; }
-  #aviso { position: absolute; right: 8px; bottom: 6px; color: rgba(255,255,255,.45); font-size: 11px; pointer-events: none; }
-  #centrar { position: absolute; right: 8px; top: 8px; }
+  #aviso { position: absolute; right: 8px; bottom: 6px; max-width: 55%; text-align: right; color: rgba(255,255,255,.45); font-size: 11px; pointer-events: none; }
   #controles { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px; }
   #play { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--oro); color: #231a08; font-size: 18px; font-weight: 900; cursor: pointer; flex: none; }
   #lineaCaja { position: relative; flex: 1; height: 44px; }
@@ -64,7 +75,7 @@
   #pestanas { display: flex; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--borde); }
   #pestanas button { flex: 1; background: none; border: 0; padding: 8px 4px; border-bottom: 2px solid transparent; color: var(--suave); cursor: pointer; font-weight: 600; }
   #pestanas button.activa { color: var(--texto); border-bottom-color: var(--oro); }
-  #panel { flex: 1; overflow-y: auto; padding: 6px 10px 20px; -webkit-overflow-scrolling: touch; }
+  #panel { flex: 0 0 auto; height: 28dvh; overflow-y: auto; padding: 6px 10px 20px; -webkit-overflow-scrolling: touch; }
   .fila { display: flex; gap: 10px; align-items: baseline; padding: 6px 4px; border-bottom: 1px solid #2a241d; cursor: pointer; }
   .fila .t { color: var(--suave); font-variant-numeric: tabular-nums; font-size: 13px; width: 44px; flex: none; }
   .fila .q { flex: 1; min-width: 0; }
@@ -111,8 +122,15 @@
   <div id="lienzoCaja">
     <canvas id="lienzo"></canvas>
     <div id="reloj">0:00</div>
-    <button class="icono" id="centrar" aria-label="Centrar mapa">⤢</button>
-    <div id="aviso">Posiciones aproximadas según las órdenes</div>
+    <div id="botonesMapa">
+      <button class="icono" id="completoBtn" aria-label="Pantalla completa" title="Pantalla completa">⤢</button>
+      <button class="icono" id="nombresBtn" aria-label="Mostrar nombres" title="Nombres de edificios">Aa</button>
+      <button class="icono" id="centrar" aria-label="Ver todo el mapa" title="Ver todo el mapa">🗺️</button>
+    </div>
+    <canvas id="mini" aria-label="Minimapa"></canvas>
+    <div id="info" class="oculto"></div>
+    <div id="cartel" class="oculto"></div>
+    <div id="aviso">Tocá algo para ver qué es · posiciones aproximadas</div>
   </div>
   <div id="controles">
     <button id="play" aria-label="Reproducir">▶</button>
@@ -127,10 +145,12 @@
     <button data-p="orden">Construcción</button>
     <button data-p="chat">Chat</button>
     <button data-p="resumen">Resumen</button>
+    <button data-p="ayuda">?</button>
   </div>
   <div id="panel"></div>
 </section>
 
+<script src="motor.js"></script>
 <script>
 const SLUG = 'aoe2-repeticiones';
 const $ = s => document.querySelector(s);
@@ -150,7 +170,7 @@ const CIVS = { Britons: 'Britanos', Franks: 'Francos', Goths: 'Godos', Teutons: 
   Burgundians: 'Borgoñones', Sicilians: 'Sicilianos', Poles: 'Polacos', Bohemians: 'Bohemios', Dravidians: 'Drávidas',
   Bengalis: 'Bengalíes', Gurjaras: 'Gurjaras', Romans: 'Romanos', Armenians: 'Armenios', Georgians: 'Georgianos',
   Achaemenids: 'Aqueménidas', Athenians: 'Atenienses', Spartans: 'Espartanos', Shu: 'Shu', Wei: 'Wei', Wu: 'Wu',
-  Khitans: 'Kitán', Jurchens: 'Yurchen' };
+  Khitans: 'Kitán', Jurchens: 'Yurchen', Danes: 'Daneses', Macedonians: 'Macedonios', Thracians: 'Tracios', Puru: 'Puru' };
 const NOMBRES = { 'Town Center': 'Centro urbano', House: 'Casa', Mill: 'Molino', 'Lumber Camp': 'Campamento maderero',
   'Mining Camp': 'Campamento minero', Farm: 'Granja', Barracks: 'Cuartel', 'Archery Range': 'Galería de tiro', Stable: 'Establo',
   Blacksmith: 'Herrería', Market: 'Mercado', Monastery: 'Monasterio', University: 'Universidad', 'Siege Workshop': 'Taller de asedio',
@@ -207,7 +227,6 @@ let visibles = [];       // jugadores visibles en el mapa
 let pestana = 'eventos';
 let filtroOrden = { jugador: 0, tipos: new Set(['edificio', 'unidad', 'tecnologia']) };
 const vista = { zoom: 1, px: 0, py: 0 };
-let terrenoImg = null;
 
 // ---------- Lector (Web Worker con Python) ----------
 let worker = null, esperando = null;
@@ -290,84 +309,114 @@ $('#recientes').addEventListener('click', async e => {
 });
 
 // ---------- Preparar la partida ----------
+const ES_EDIFICIO = /Town Center|Wall|Gate|House|Camp|Mill|Dock|Tower|Castle|Barracks|Range|Stable|Blacksmith|Market|Monastery|University|Workshop|Wonder|Outpost|Krepost|Donjon|Farm|Keep|Harbor|Feitoria|Caravanserai|Folwark|Pasture/;
+function casillasMuro(x0, y0, x1, y1) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), out = [];
+  for (let i = 0; i <= n; i++) out.push([Math.round(x0 + (x1 - x0) * (n ? i / n : 0)) + .5, Math.round(y0 + (y1 - y0) * (n ? i / n : 0)) + .5]);
+  return out;
+}
 function preparar(p) {
-  const dim = p.meta.dim;
-  // Edificios: aparecen cuando se da la orden de construir.
+  const def = Motor.defEd;
+  // Edificios: aparecen con la orden de construir y se levantan durante el tiempo de construcción.
   p.edificios = [];
   p.jugadores.forEach((j, i) => {
     const vistos = [];
-    for (const [x, y, nombre, id] of j.obj) {
-      if (!TAMANO[nombre] && !/Wall|Gate|House|Camp|Mill|Dock/.test(nombre)) continue;
-      if (vistos.some(v => v.nombre === nombre && Math.hypot(v.x - x, v.y - y) < 3)) continue; // el CU viene en varias partes
-      const e = { t: 0, j: i, x, y, nombre, tam: /Wall|Gate/.test(nombre) ? 1 : (TAMANO[nombre] || 2) };
+    for (const [x, y, nombre] of j.obj) {
+      if (!ES_EDIFICIO.test(nombre)) continue;
+      const d = def(nombre);
+      if (!d.muro && vistos.some(v => v.nombre === nombre && Math.hypot(v.x - x, v.y - y) < 3)) continue; // el CU viene en varias partes
+      const e = { t: 0, fin: 0, j: i, x, y, nombre, def: d };
+      if (d.muro) e.casillas = [[x, y]];
       vistos.push(e); p.edificios.push(e);
     }
   });
   for (const ev of p.eventos) {
     const [t, j, tipo, x, y, txt, ids, extra] = ev;
-    if (tipo === 'edificio' && x != null) p.edificios.push({ t, j, x, y, nombre: txt, tam: TAMANO[txt] || 2 });
-    if (tipo === 'muro' && x != null) p.edificios.push({ t, j, x, y, x2: extra && extra[0] != null ? extra[0] : x, y2: extra && extra[1] != null ? extra[1] : y, nombre: txt, muro: true });
+    if ((tipo !== 'edificio' && tipo !== 'muro') || x == null || j < 0) continue;
+    const d = def(txt), n = Math.max(1, ids.length);
+    const e = { t, j, x, y, nombre: txt, def: d };
+    if (tipo === 'muro' || d.muro) {
+      const x2 = extra && extra[0] != null ? extra[0] : x, y2 = extra && extra[1] != null ? extra[1] : y;
+      e.casillas = tipo === 'muro' ? casillasMuro(x, y, x2, y2) : [[x, y]];
+      e.x = (e.casillas[0][0] + e.casillas[e.casillas.length - 1][0]) / 2; e.y = (e.casillas[0][1] + e.casillas[e.casillas.length - 1][1]) / 2;
+      e.fin = t + d.seg * 1000 * e.casillas.length / n;
+    } else e.fin = t + d.seg * 1000 / (1 + (n - 1) / 3);
+    p.edificios.push(e);
+  }
+  // Recursos del mapa (árboles, minas, animales). Los árboles y animales que se recolectan desaparecen.
+  p.recursos = p.gaia.map(([x, y, k, v]) => ({ x, y, k, v: v || '', h: Motor.hash(x, y), fin: 0 }));
+  const celda = new Map();
+  p.recursos.forEach((g, i) => { const key = Math.floor(g.x) + ',' + Math.floor(g.y); (celda.get(key) || celda.set(key, []).get(key)).push(g); });
+  const cercano = (x, y, tipos) => {
+    let mejor = null, dm = 2.5;
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (const g of celda.get((Math.floor(x) + dx) + ',' + (Math.floor(y) + dy)) || [])
+      if (!g.fin && tipos.includes(g.k)) { const d = Math.hypot(g.x - x, g.y - y); if (d < dm) { dm = d; mejor = g; } }
+    return mejor;
+  };
+  for (const [t, j, tipo, x, y, txt, ids, extra] of p.eventos) {
+    if (tipo !== 'mover' || extra !== 'Gather' || x == null) continue;
+    const g = cercano(x, y, ['arbol', 'animal']);
+    if (g) g.fin = t + (g.k === 'arbol' ? 50000 : 120000);
   }
   // Unidades: se siguen por las órdenes que reciben (destino de cada orden).
   const VEL = 1.1 / 1000; // casillas por ms
   const inicio = new Map();
-  p.jugadores.forEach((j, i) => { for (const [x, y, nombre, id] of j.obj) if (id != null && !TAMANO[nombre] && !/Wall|Gate|House|Flare/.test(nombre)) inicio.set(id, { x, y, j: i }); });
-  const pistas = new Map();
-  const borrados = new Map();
-  const cercano = (j, t, x, y) => { // edificio propio más cercano: de ahí salió la unidad
+  p.jugadores.forEach((j, i) => { for (const [x, y, nombre, id] of j.obj) if (id != null && !ES_EDIFICIO.test(nombre) && !/Flare|Cow|Sheep|Goat|Llama|Turkey/.test(nombre)) inicio.set(id, { x, y, j: i, nombre }); });
+  const pistas = new Map(), borrados = new Map();
+  const edificioCercano = (j, t, x, y) => { // la unidad salió del edificio propio más cercano
     let mejor = null, d = 1e9;
-    for (const e of p.edificios) if (e.j === j && e.t <= t && !e.muro && e.nombre !== 'Farm' && e.nombre !== 'House') {
+    for (const e of p.edificios) if (e.j === j && e.t <= t && !e.casillas && !/Farm|House|Fish Trap/.test(e.nombre)) {
       const k = Math.hypot(e.x - x, e.y - y); if (k < d) { d = k; mejor = e; } }
     const jj = p.jugadores[j];
-    return mejor ? { x: mejor.x, y: mejor.y } : (jj && jj.pos ? { x: jj.pos[0], y: jj.pos[1] } : { x, y });
+    return mejor ? { x: mejor.x + 1.5, y: mejor.y + 1.5 } : (jj && jj.pos ? { x: jj.pos[0], y: jj.pos[1] } : { x, y });
   };
   for (const ev of p.eventos) {
-    const [t, j, tipo, x, y, txt, ids] = ev;
+    const [t, j, tipo, x, y, txt, ids, extra] = ev;
     if (tipo === 'borrar') { for (const id of ids) borrados.set(id, t); continue; }
-    if (!(tipo === 'mover' || tipo === 'edificio' || tipo === 'muro') || x == null || !ids || !ids.length) continue;
-    ids.forEach((id, k) => {
+    if (!(tipo === 'mover' || tipo === 'edificio' || tipo === 'muro') || x == null || !ids || !ids.length || j < 0) continue;
+    const k = tipo !== 'mover' ? 'construir' : (extra === 'Gather' || extra === 'Repair' || (extra === 'Target' && txt === 'Farm')) ? 'recolectar' : extra === 'Order' ? 'orden' : 'mover';
+    ids.forEach((id, n) => {
       let pi = pistas.get(id);
-      // Se reparten un poco alrededor del destino para que no queden todas en un punto.
-      const ang = k * 2.399, rad = ids.length > 1 ? 0.6 * Math.sqrt(k) : 0;
+      const ang = n * 2.399, rad = ids.length > 1 ? 0.55 * Math.sqrt(n) : 0; // en grupo, se reparten alrededor del destino
       const dest = { x: x + Math.cos(ang) * rad, y: y + Math.sin(ang) * rad };
       if (!pi) {
         const ini = inicio.get(id);
-        const desde = ini ? { x: ini.x, y: ini.y } : cercano(j, t, x, y);
-        pi = { j, segs: [], desde0: !!ini, ini: desde };
+        pi = { j, segs: [], desde0: !!ini, ini: ini ? { x: ini.x, y: ini.y } : edificioCercano(j, t, x, y), nombre: ini && ini.nombre, aldeano: false };
         pistas.set(id, pi);
       }
+      if (k === 'construir' || k === 'recolectar') pi.aldeano = true;
       const prev = pi.segs.length ? posEn(pi.segs, t) : pi.ini;
       const d = Math.hypot(dest.x - prev.x, dest.y - prev.y);
-      pi.segs.push({ t, x0: prev.x, y0: prev.y, x1: dest.x, y1: dest.y, dur: d / VEL });
+      pi.segs.push({ t, x0: prev.x, y0: prev.y, x1: dest.x, y1: dest.y, dur: d / VEL, k });
     });
   }
-  // Unidades iniciales que nunca recibieron órdenes
-  for (const [id, ini] of inicio) if (!pistas.has(id)) pistas.set(id, { j: ini.j, segs: [], desde0: true, ini: { x: ini.x, y: ini.y } });
+  for (const [id, ini] of inicio) if (!pistas.has(id)) pistas.set(id, { j: ini.j, segs: [], desde0: true, ini: { x: ini.x, y: ini.y }, nombre: ini.nombre });
+  // Qué tipo de unidad es cada una: aldeanos por lo que hacen; el resto, según lo que entrenó ese jugador.
+  const colas = p.jugadores.map(() => []);
+  for (const [t, j, tipo, , , txt, , n] of p.eventos) if (tipo === 'unidad' && j >= 0 && !/Villager|Trade|Fishing/.test(txt || '')) colas[j].push({ t, nombre: txt, n: n || 1 });
+  const adivinar = (j, t0, id) => {
+    let c = colas[j].filter(q => q.t <= t0 && q.t >= t0 - 240000);
+    if (!c.length) c = colas[j].filter(q => q.t <= t0);
+    if (!c.length) return { clase: 'infanteria', nombre: null };
+    const total = c.reduce((a, q) => a + q.n, 0); let r = (Motor.hash(id, id * 7) % 1000) / 1000 * total;
+    for (const q of c) { r -= q.n; if (r <= 0) return { clase: Motor.claseUnidad(q.nombre), nombre: q.nombre }; }
+    return { clase: Motor.claseUnidad(c[0].nombre), nombre: c[0].nombre };
+  };
   p.unidades = [];
   for (const [id, pi] of pistas) {
     const ult = pi.segs[pi.segs.length - 1];
     const fin = ult ? ult.t + ult.dur : 0;
-    p.unidades.push({ j: pi.j, segs: pi.segs, ini: pi.ini, desde: pi.desde0 ? 0 : pi.segs[0].t, hasta: Math.min(borrados.get(id) ?? 1e12, Math.max(fin + 150000, pi.desde0 && !ult ? 240000 : 0)) });
+    let clase, nombre = pi.nombre;
+    if (pi.nombre) clase = /Scout/.test(pi.nombre) ? 'explorador' : Motor.claseUnidad(pi.nombre);
+    else if (pi.aldeano) { clase = 'aldeano'; nombre = 'Villager'; }
+    else { const g = adivinar(pi.j, pi.segs[0].t, id); clase = g.clase; nombre = g.nombre; }
+    p.unidades.push({ id, j: pi.j, segs: pi.segs, ini: pi.ini, clase, nombre, desde: pi.desde0 ? 0 : pi.segs[0].t,
+      hasta: Math.min(borrados.get(id) ?? 1e12, Math.max(fin + 150000, pi.desde0 && !ult ? 240000 : 0)) });
   }
-  p.mueve = p.eventos.filter(e => e[2] === 'mover');
   p.importantes = p.eventos.filter(e => ['edificio', 'muro', 'tecnologia', 'unidad', 'chat', 'rendicion', 'mercado'].includes(e[2]));
   for (const [t, j, edad] of p.edades) p.importantes.push([t, j, 'edad', null, null, edad, [], null]);
   p.importantes.sort((a, b) => a[0] - b[0]);
-  // Terreno pre-dibujado (4 px por casilla)
-  const K = 4, c = document.createElement('canvas'); c.width = c.height = dim * K;
-  const g = c.getContext('2d'); const img = g.createImageData(dim * K, dim * K);
-  for (let y = 0; y < dim; y++) for (let x = 0; x < dim; x++) {
-    const i = y * dim + x; const col = colorTerreno(p, i, x, y);
-    for (let yy = 0; yy < K; yy++) for (let xx = 0; xx < K; xx++) {
-      const o = ((y * K + yy) * dim * K + x * K + xx) * 4; img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255; }
-  }
-  g.putImageData(img, 0, 0);
-  for (const [x, y, k] of p.gaia) {
-    g.fillStyle = COLOR_GAIA[k] || '#000';
-    const s = k === 'arbol' ? 4 : k === 'reliquia' ? 5 : 4;
-    g.fillRect(x * K - s / 2, y * K - s / 2, s, s);
-  }
-  terrenoImg = c;
+  Motor.preparar(p);
 }
 function posEn(segs, t) {
   let lo = 0, hi = segs.length - 1, k = -1;
@@ -376,10 +425,46 @@ function posEn(segs, t) {
   const s = segs[k]; const f = s.dur > 0 ? Math.min(1, (t - s.t) / s.dur) : 1;
   return { x: s.x0 + (s.x1 - s.x0) * f, y: s.y0 + (s.y1 - s.y0) * f };
 }
+const enemigos = (a, b) => { if (a === b) return false; const x = P.jugadores[a], y = P.jugadores[b]; return !(x && y && x.equipo != null && x.equipo === y.equipo && x.equipo > 0 && P.jugadores.length > 2); };
+
+// Estado de cada unidad en el instante T (dónde está, si camina, trabaja o pelea)
+function estadoUnidades(T) {
+  const uds = [];
+  for (const u of P.unidades) {
+    if (T < u.desde || T > u.hasta || !visibles[u.j]) continue;
+    let x, y, mov = false, trab = false, dir = 1;
+    if (u.segs.length && T >= u.segs[0].t) {
+      let lo = 0, hi = u.segs.length - 1, k = 0;
+      while (lo <= hi) { const m = (lo + hi) >> 1; if (u.segs[m].t <= T) { k = m; lo = m + 1; } else hi = m - 1; }
+      const s = u.segs[k], f = s.dur > 0 ? Math.min(1, (T - s.t) / s.dur) : 1;
+      x = s.x0 + (s.x1 - s.x0) * f; y = s.y0 + (s.y1 - s.y0) * f;
+      mov = f < 1 && s.dur > 400; trab = !mov && (s.k === 'recolectar' || s.k === 'construir');
+      dir = (s.x1 - s.x0) + (s.y1 - s.y0) >= 0 ? 1 : -1;
+    } else { x = u.ini.x; y = u.ini.y; }
+    uds.push({ id: u.id, j: u.j, x, y, clase: u.clase, nombre: u.nombre, mov, trab, dir, pelea: false, blanco: null, alpha: Math.max(.3, Math.min(1, (u.hasta - T) / 30000)) });
+  }
+  // Peleas: unidades militares con un enemigo cerca
+  const grilla = new Map(), C = 4;
+  for (const u of uds) { const k = Math.floor(u.x / C) + ',' + Math.floor(u.y / C); (grilla.get(k) || grilla.set(k, []).get(k)).push(u); }
+  for (const u of uds) {
+    if (u.clase === 'aldeano' || u.clase === 'monje') continue;
+    const alcance = u.clase === 'arquero' || u.clase === 'jinete' || u.clase === 'asedio' ? 5 : 1.3;
+    let mejor = null, dm = alcance;
+    const gx = Math.floor(u.x / C), gy = Math.floor(u.y / C);
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (const v of grilla.get((gx + dx) + ',' + (gy + dy)) || []) {
+      if (!enemigos(u.j, v.j)) continue; const d = Math.hypot(v.x - u.x, v.y - u.y); if (d < dm) { dm = d; mejor = v; } }
+    if (mejor) {
+      u.dir = (mejor.x - u.x) + (mejor.y - u.y) >= 0 ? 1 : -1;
+      if (alcance > 2) u.blanco = mejor; else { u.pelea = true; u.mov = false; }
+    }
+  }
+  return uds;
+}
 
 // ---------- Mostrar ----------
+let verNombres = true;
 function mostrarPartida(p) {
-  P = p; T = 0; jugando = false;
+  P = p; T = 0; jugando = false; actualizarBoton();
   preparar(p);
   visibles = p.jugadores.map(() => true);
   filtroOrden.jugador = 0;
@@ -388,11 +473,16 @@ function mostrarPartida(p) {
   $('#tituloPartida').textContent = nombres.length === 2 ? nombres.join(' vs ') : p.meta.mapa;
   $('#subtituloPartida').textContent = `${p.meta.mapa} · ${mmss(p.meta.duracion)}${p.meta.rankeada ? ' · Ranked' : ''}`;
   $('#marcas').innerHTML = p.edades.map(([t, j, e]) => `<span title="${esc(EDADES[e])}" style="left:${t / p.meta.duracion * 100}%;background:${colorDe(p.jugadores[j])}"></span>`).join('');
-  vista.zoom = 1; vista.px = 0; vista.py = 0;
   history.pushState({ visor: 1 }, '');
-  ajustarLienzo(); actualizarTodo(true);
+  ajustarLienzo();
+  // Arranca mirando la base del primer jugador, de cerca
+  const j0 = p.jugadores[0];
+  vista.zoom = Math.min(zoomMax(), (34 * dpr) / anchoCasilla1());
+  if (j0 && j0.pos) centrarEn(j0.pos[0], j0.pos[1]); else { vista.px = 0; vista.py = 0; }
+  edadesMostradas = ''; actualizarTodo(true);
+  if (!bucle) { bucle = true; requestAnimationFrame(cuadro); }
 }
-function volverInicio() { jugando = false; $('#visor').classList.add('oculto'); $('#inicio').classList.remove('oculto'); pintarRecientes(); }
+function volverInicio() { jugando = false; actualizarBoton(); salirCompleto(); $('#visor').classList.add('oculto'); $('#inicio').classList.remove('oculto'); pintarRecientes(); }
 $('#volver').onclick = () => history.back();
 window.addEventListener('popstate', () => { if (!$('#visor').classList.contains('oculto')) volverInicio(); });
 
@@ -402,140 +492,208 @@ function edadDe(j, t) {
 function pintarJugadores() {
   $('#jugadores').innerHTML = P.jugadores.map((j, i) => {
     const e = edadDe(i, T);
-    return `<div class="chip ${visibles[i] ? '' : 'apagado'}" data-i="${i}"><span class="punto" style="background:${colorDe(j)}"></span>
+    return `<div class="chip" data-i="${i}" title="Ir a su base"><span class="punto" style="background:${colorDe(j)}"></span>
       ${esc(j.nombre)} <span style="color:var(--suave)">${esc(CIVS[j.civ] || j.civ || '')}</span>${e ? ` <span class="edad">${EDAD_CORTA[e]}</span>` : ''}</div>`;
   }).join('');
 }
-$('#jugadores').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; const i = +c.dataset.i; visibles[i] = !visibles[i]; pintarJugadores(); dibujar(); });
+$('#jugadores').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return; const j = P.jugadores[+c.dataset.i];
+  const cu = P.edificios.find(ed => ed.j === +c.dataset.i && ed.nombre === 'Town Center');
+  const pos = cu ? [cu.x, cu.y] : j.pos; if (!pos) return;
+  if (vista.zoom < (20 * dpr) / anchoCasilla1()) vista.zoom = Math.min(zoomMax(), (34 * dpr) / anchoCasilla1());
+  centrarEn(pos[0], pos[1]); sucio = true;
+});
 
 // ---------- Lienzo ----------
 const lienzo = $('#lienzo'), ctx = lienzo.getContext('2d');
-let dpr = 1;
+const miniC = $('#mini'), miniCtx = miniC.getContext('2d');
+let dpr = 1, sucio = true, bucle = false, ultimasUds = [], miniM = null;
 function ajustarLienzo() {
-  dpr = Math.min(3, window.devicePixelRatio || 1);
+  dpr = Math.min(2.5, window.devicePixelRatio || 1);
   const r = lienzo.getBoundingClientRect();
   lienzo.width = Math.round(r.width * dpr); lienzo.height = Math.round(r.height * dpr);
-  dibujar();
+  const rm = miniC.getBoundingClientRect();
+  miniC.width = Math.round(rm.width * dpr); miniC.height = Math.round(rm.height * dpr);
+  sucio = true;
 }
 window.addEventListener('resize', () => P && ajustarLienzo());
+function escalaBase() { const dim = P.meta.dim; return Math.min(lienzo.width / (dim * Math.SQRT2), (lienzo.height * 2) / (dim * Math.SQRT2)) * 0.96; }
+const anchoCasilla1 = () => escalaBase() * Math.SQRT2; // ancho de una casilla con zoom 1 (px del lienzo)
+const zoomMax = () => Math.max(1, (110 * dpr) / anchoCasilla1());
 function matriz() {
   const W = lienzo.width, H = lienzo.height, dim = P.meta.dim;
-  const s = Math.min(W / (dim * Math.SQRT2), (H * 2) / (dim * Math.SQRT2)) * 0.96;
-  return new DOMMatrix().translate(W / 2 + vista.px * dpr, H / 2 + vista.py * dpr).scale(vista.zoom).scale(1, 0.5).rotate(-45).scale(s).translate(-dim / 2, -dim / 2);
+  return new DOMMatrix().translate(W / 2 + vista.px * dpr, H / 2 + vista.py * dpr).scale(vista.zoom).scale(1, 0.5).rotate(-45).scale(escalaBase()).translate(-dim / 2, -dim / 2);
+}
+function centrarEn(x, y) {
+  const px = vista.px, py = vista.py; vista.px = 0; vista.py = 0;
+  const q = matriz().transformPoint(new DOMPoint(x, y));
+  vista.px = (lienzo.width / 2 - q.x) / dpr; vista.py = (lienzo.height / 2 - q.y) / dpr;
 }
 function dibujar() {
-  if (!P) return;
-  const W = lienzo.width, H = lienzo.height, dim = P.meta.dim;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
-  const M = matriz();
-  const a2s = (x, y) => ({ x: M.a * x + M.c * y + M.e, y: M.b * x + M.d * y + M.f });
-  // terreno
-  ctx.setTransform(M); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(terrenoImg, 0, 0, dim, dim);
-  // edificios
-  for (const e of P.edificios) {
-    if (e.t > T || !visibles[e.j]) continue;
-    const col = colorDe(P.jugadores[e.j]);
-    const nuevo = T - e.t < 2000 * vel();
-    if (e.muro) {
-      ctx.strokeStyle = col; ctx.lineWidth = 0.8; ctx.lineCap = 'square';
-      ctx.beginPath(); ctx.moveTo(e.x + .5, e.y + .5); ctx.lineTo(e.x2 + .5, e.y2 + .5); ctx.stroke();
-    } else {
-      const h = e.tam / 2;
-      ctx.fillStyle = e.nombre === 'Farm' ? 'rgba(196,160,70,.75)' : col;
-      ctx.fillRect(e.x - h, e.y - h, e.tam, e.tam);
-      ctx.lineWidth = 0.18; ctx.strokeStyle = nuevo ? '#fff' : 'rgba(0,0,0,.7)'; ctx.strokeRect(e.x - h, e.y - h, e.tam, e.tam);
-      if (e.nombre === 'Farm') { ctx.strokeStyle = col; ctx.lineWidth = 0.3; ctx.strokeRect(e.x - h + .3, e.y - h + .3, e.tam - .6, e.tam - .6); }
-    }
-  }
+  if (!P || !lienzo.width) return;
+  const M = matriz(), W = lienzo.width, H = lienzo.height;
+  const uds = estadoUnidades(T);
+  Motor.dibujar({ ctx, M, dpr, T, ahora: performance.now(), W, H, uds, nombres: verNombres, visibles, enemigos, traducir: tr,
+    colorDe: j => colorDe(P.jugadores[j]) });
+  ultimasUds = uds;
+  // órdenes recientes (círculos que se abren donde el jugador hizo clic)
+  const ventana = 1500 * vel(), a2s = (x, y) => M.transformPoint(new DOMPoint(x, y));
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // letras para edificios clave
-  const z = vista.zoom;
-  ctx.font = `700 ${Math.round(9 * dpr * Math.min(2, Math.max(1, z * 0.8)))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const e of P.edificios) {
-    if (e.t > T || !visibles[e.j]) continue;
-    const l = e.nombre === 'Town Center' ? 'CU' : e.nombre === 'Castle' ? 'C' : e.nombre === 'Wonder' ? 'M' : e.nombre === 'Krepost' ? 'K' : null;
-    if (!l) continue; const q = a2s(e.x, e.y);
-    ctx.fillStyle = '#000'; ctx.fillText(l, q.x + dpr, q.y + dpr); ctx.fillStyle = '#fff'; ctx.fillText(l, q.x, q.y);
-  }
-  // unidades
-  const r = Math.max(1.6, Math.min(4, 1.6 * z)) * dpr;
-  for (const u of P.unidades) {
-    if (T < u.desde || T > u.hasta || !visibles[u.j]) continue;
-    const pos = u.segs.length && T >= u.segs[0].t ? posEn(u.segs, T) : u.ini;
-    const q = a2s(pos.x, pos.y);
-    const fade = Math.min(1, (u.hasta - T) / 30000);
-    ctx.globalAlpha = Math.max(0.25, fade);
-    ctx.fillStyle = colorDe(P.jugadores[u.j]);
-    ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 7); ctx.fill();
-    ctx.lineWidth = 0.6 * dpr; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.stroke();
+  for (let i = buscar(P.mueveLista || (P.mueveLista = P.eventos.filter(e => e[2] === 'mover')), T - ventana); i < P.mueveLista.length && P.mueveLista[i][0] <= T; i++) {
+    const [t, j, , x, y] = P.mueveLista[i]; if (!visibles[j]) continue;
+    const f = (T - t) / ventana, q = a2s(x, y);
+    ctx.globalAlpha = (1 - f) * .8; ctx.strokeStyle = colorDe(P.jugadores[j]); ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, (4 + f * 10) * dpr, (2 + f * 5) * dpr, 0, 0, 7); ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  // órdenes recientes (círculos que se abren)
-  const ventana = 2500 * vel();
-  let lo = buscar(P.mueve, T - ventana);
-  for (let i = lo; i < P.mueve.length && P.mueve[i][0] <= T; i++) {
-    const [t, j, , x, y, , ids, tipo] = P.mueve[i]; if (!visibles[j]) continue;
-    const f = (T - t) / ventana; const q = a2s(x, y);
-    ctx.globalAlpha = 1 - f; ctx.strokeStyle = tipo === 'Order' || tipo === 'Attack Move' ? '#fff' : colorDe(P.jugadores[j]);
-    ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(q.x, q.y, (3 + f * 10) * dpr, 0, 7); ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
+  // minimapa con lo que se ve en pantalla
+  const inv = M.inverse();
+  const esquinas = [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => { const q = inv.transformPoint(new DOMPoint(x, y)); return [q.x, q.y]; });
+  miniM = Motor.dibujarMini(miniCtx, miniC.width, miniC.height, { T, uds, visibles, colorDe: j => colorDe(P.jugadores[j]), inv: esquinas });
 }
 function buscar(arr, t) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m][0] < t) lo = m + 1; else hi = m; } return lo; }
 const vel = () => +$('#velocidad').value;
 
-// Gestos: arrastrar para mover, pellizcar para hacer zoom, doble toque para centrar.
-const dedos = new Map(); let ultToque = 0;
+// Gestos: arrastrar para mover, pellizcar para hacer zoom, doble toque para acercar, toque para ver qué es.
+const dedos = new Map(); let ultToque = 0, inicioToque = null;
 const caja = $('#lienzoCaja');
-caja.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; caja.setPointerCapture(e.pointerId); dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  const ahora = Date.now(); if (dedos.size === 1 && ahora - ultToque < 300) centrar(); ultToque = ahora; });
+caja.addEventListener('pointerdown', e => {
+  if (e.target.closest('button') || e.target === miniC) return;
+  caja.setPointerCapture(e.pointerId); dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  inicioToque = dedos.size === 1 ? { x: e.clientX, y: e.clientY, t: Date.now(), movido: false } : null;
+});
 caja.addEventListener('pointermove', e => {
   if (!dedos.has(e.pointerId)) return;
   const antes = [...dedos.values()].map(d => ({ ...d }));
   dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
   const ahora = [...dedos.values()];
+  if (inicioToque && Math.hypot(e.clientX - inicioToque.x, e.clientY - inicioToque.y) > 8) inicioToque.movido = true;
   if (ahora.length === 1) { vista.px += ahora[0].x - antes[0].x; vista.py += ahora[0].y - antes[0].y; }
   else if (ahora.length >= 2) {
     const d0 = Math.hypot(antes[0].x - antes[1].x, antes[0].y - antes[1].y), d1 = Math.hypot(ahora[0].x - ahora[1].x, ahora[0].y - ahora[1].y);
     const m0 = { x: (antes[0].x + antes[1].x) / 2, y: (antes[0].y + antes[1].y) / 2 }, m1 = { x: (ahora[0].x + ahora[1].x) / 2, y: (ahora[0].y + ahora[1].y) / 2 };
     zoomEn(m0, d1 / (d0 || 1)); vista.px += m1.x - m0.x; vista.py += m1.y - m0.y;
   }
-  dibujar();
+  sucio = true;
 });
-const soltar = e => dedos.delete(e.pointerId);
+const soltar = e => {
+  dedos.delete(e.pointerId);
+  if (e.type === 'pointerup' && inicioToque && !inicioToque.movido && Date.now() - inicioToque.t < 400) {
+    const ahora = Date.now();
+    if (ahora - ultToque < 320) { zoomEn({ x: e.clientX, y: e.clientY }, 2); ultToque = 0; ocultarInfo(); }
+    else { ultToque = ahora; tocarMapa(e.clientX, e.clientY); }
+    sucio = true;
+  }
+  inicioToque = null;
+};
 caja.addEventListener('pointerup', soltar); caja.addEventListener('pointercancel', soltar);
-caja.addEventListener('wheel', e => { e.preventDefault(); zoomEn({ x: e.clientX, y: e.clientY }, e.deltaY < 0 ? 1.15 : 1 / 1.15); dibujar(); }, { passive: false });
+caja.addEventListener('wheel', e => { e.preventDefault(); zoomEn({ x: e.clientX, y: e.clientY }, e.deltaY < 0 ? 1.15 : 1 / 1.15); sucio = true; }, { passive: false });
 function zoomEn(pt, k) {
-  const r = caja.getBoundingClientRect(); const nz = Math.max(1, Math.min(8, vista.zoom * k)); k = nz / vista.zoom;
+  const r = caja.getBoundingClientRect(); const nz = Math.max(1, Math.min(zoomMax(), vista.zoom * k)); k = nz / vista.zoom;
   const cx = pt.x - r.left - r.width / 2, cy = pt.y - r.top - r.height / 2;
   vista.px = cx - (cx - vista.px) * k; vista.py = cy - (cy - vista.py) * k; vista.zoom = nz;
   if (nz === 1) { vista.px = 0; vista.py = 0; }
 }
-function centrar() { vista.zoom = 1; vista.px = 0; vista.py = 0; dibujar(); }
+function centrar() { vista.zoom = 1; vista.px = 0; vista.py = 0; sucio = true; }
 $('#centrar').onclick = centrar;
+$('#nombresBtn').onclick = () => { verNombres = !verNombres; $('#nombresBtn').classList.toggle('apagado', !verNombres); sucio = true; };
+// Tocar el minimapa lleva la cámara a ese lugar
+miniC.addEventListener('pointerdown', e => {
+  e.stopPropagation(); if (!miniM) return;
+  const r = miniC.getBoundingClientRect();
+  const q = miniM.inverse().transformPoint(new DOMPoint((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr));
+  if (vista.zoom < (12 * dpr) / anchoCasilla1()) vista.zoom = Math.min(zoomMax(), (30 * dpr) / anchoCasilla1());
+  centrarEn(Math.max(0, Math.min(P.meta.dim, q.x)), Math.max(0, Math.min(P.meta.dim, q.y))); sucio = true;
+});
+
+// Tocar algo del mapa muestra qué es
+let infoTimer = null;
+function ocultarInfo() { $('#info').classList.add('oculto'); }
+function tocarMapa(cx, cy) {
+  const r = lienzo.getBoundingClientRect(), x = (cx - r.left) * dpr, y = (cy - r.top) * dpr;
+  const M = matriz(), inv = M.inverse(), w = inv.transformPoint(new DOMPoint(x, y));
+  let txt = null, mejor = 22 * dpr;
+  for (const u of ultimasUds) {
+    const q = M.transformPoint(new DOMPoint(u.x, u.y)); const d = Math.hypot(q.x - x, q.y - (y + 8 * dpr));
+    if (d < mejor) { mejor = d; const j = P.jugadores[u.j];
+      const tipo = u.clase === 'aldeano' ? 'Aldeano' : u.nombre ? tr(u.nombre) + (P.unidades.find(z => z.id === u.id && !z.desde) ? '' : ' (aprox.)') : Motor.NOMBRE_CLASE[u.clase];
+      txt = `<b style="color:${colorDe(j)}">${esc(j.nombre)}</b> · ${esc(tipo)}${u.pelea || u.blanco ? ' · ⚔️ peleando' : u.trab ? ' · trabajando' : u.mov ? ' · caminando' : ''}`; }
+  }
+  if (!txt) for (const ed of P.edificios) {
+    if (ed.t > T) continue;
+    const h = ed.casillas ? .7 : (ed.def.t || 2) / 2 + .3;
+    const dentro = ed.casillas ? ed.casillas.some(([a, b]) => Math.abs(w.x - a) < h && Math.abs(w.y - b) < h) : Math.abs(w.x - ed.x) < h && Math.abs(w.y - ed.y) < h;
+    if (dentro) { const j = P.jugadores[ed.j];
+      txt = `<b style="color:${colorDe(j)}">${esc(j.nombre)}</b> · ${esc(tr(ed.nombre))}${ed.fin > T ? ` · construyendo ${Math.floor((T - ed.t) / (ed.fin - ed.t) * 100)}%` : ed.t ? ` · desde ${mmss(ed.t)}` : ''}`; break; }
+  }
+  if (!txt) for (const g of P.recursos) {
+    if (g.fin && g.fin <= T) continue;
+    if (Math.abs(w.x - g.x) < .7 && Math.abs(w.y - g.y) < .7) { txt = { arbol: 'Árbol (madera)', oro: 'Mina de oro', piedra: 'Mina de piedra', bayas: 'Arbusto de bayas (comida)', reliquia: 'Reliquia', pez: 'Peces (comida)', animal: g.v === 'rebano' ? 'Ganado (comida)' : g.v === 'jabali' ? 'Jabalí (comida)' : g.v === 'fiera' ? 'Animal salvaje (peligroso)' : 'Animal de caza (comida)' }[g.k]; break; }
+  }
+  const el = $('#info');
+  if (!txt) { ocultarInfo(); return; }
+  el.innerHTML = txt; el.classList.remove('oculto');
+  clearTimeout(infoTimer); infoTimer = setTimeout(ocultarInfo, 3500);
+}
+
+// Pantalla completa (mejor con el teléfono acostado)
+async function entrarCompleto() {
+  document.body.classList.add('completo');
+  try { await $('#visor').requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) { }
+  setTimeout(ajustarLienzo, 200);
+}
+function salirCompleto() {
+  if (!document.body.classList.contains('completo')) return;
+  document.body.classList.remove('completo');
+  try { screen.orientation.unlock(); } catch (e) { }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+  setTimeout(ajustarLienzo, 200);
+}
+$('#completoBtn').onclick = () => document.body.classList.contains('completo') ? salirCompleto() : entrarCompleto();
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('completo')) salirCompleto(); });
 
 // ---------- Reproducción ----------
-$('#play').onclick = () => { if (T >= P.meta.duracion) T = 0; jugando = !jugando; ultimoCuadro = performance.now(); actualizarBoton(); if (jugando) requestAnimationFrame(cuadro); };
+$('#play').onclick = () => { if (T >= P.meta.duracion) T = 0; jugando = !jugando; actualizarBoton(); };
 function actualizarBoton() { $('#play').textContent = jugando ? '❚❚' : '▶'; }
-let ultimoPanel = 0;
+let ultimoPanel = 0, ultimoDibujo = 0;
 function cuadro(ahora) {
-  if (!jugando) return;
-  T += (ahora - ultimoCuadro) * vel(); ultimoCuadro = ahora;
-  if (T >= P.meta.duracion) { T = P.meta.duracion; jugando = false; actualizarBoton(); }
-  actualizarTodo(ahora - ultimoPanel > 400); if (ahora - ultimoPanel > 400) ultimoPanel = ahora;
-  if (jugando) requestAnimationFrame(cuadro);
+  if ($('#visor').classList.contains('oculto')) { bucle = false; return; }
+  const dt = Math.min(250, ahora - (ultimoCuadro || ahora)); ultimoCuadro = ahora;
+  if (jugando) {
+    const antes = T;
+    T += dt * vel();
+    if (T >= P.meta.duracion) { T = P.meta.duracion; jugando = false; actualizarBoton(); }
+    revisarCarteles(antes, T);
+  }
+  // en pausa se sigue animando, pero más despacio para cuidar la batería
+  if (jugando || sucio || ahora - ultimoDibujo > 60) {
+    actualizarTodo(ahora - ultimoPanel > 400); if (ahora - ultimoPanel > 400) ultimoPanel = ahora;
+    ultimoDibujo = ahora; sucio = false;
+  }
+  requestAnimationFrame(cuadro);
 }
-$('#linea').addEventListener('input', e => { T = e.target.value / 1000 * P.meta.duracion; actualizarTodo(true); });
-$('#velocidad').addEventListener('change', () => dibujar());
-function irA(t) { T = Math.max(0, Math.min(P.meta.duracion, t)); actualizarTodo(true); }
+$('#linea').addEventListener('input', e => { T = e.target.value / 1000 * P.meta.duracion; sucio = true; pintarPanel(true); });
+$('#velocidad').addEventListener('change', () => { sucio = true; });
+function irA(t) { T = Math.max(0, Math.min(P.meta.duracion, t)); sucio = true; pintarPanel(true); }
+
+// Carteles grandes cuando alguien sube de edad o se rinde
+let cartelTimer = null;
+function revisarCarteles(t0, t1) {
+  for (const [t, j, e] of P.edades) if (t > t0 && t <= t1) cartel(`<span style="color:${colorDe(P.jugadores[j])}">${esc(P.jugadores[j].nombre)}</span><br>llega a la ${esc(EDADES[e])}`);
+  for (const ev of P.importantes) if (ev[2] === 'rendicion' && ev[0] > t0 && ev[0] <= t1) cartel(`<span style="color:${colorDe(P.jugadores[ev[1]])}">${esc(P.jugadores[ev[1]].nombre)}</span><br>se rinde 🏳️`);
+}
+function cartel(html) {
+  const el = $('#cartel'); el.innerHTML = html; el.classList.remove('oculto');
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(cartelTimer); cartelTimer = setTimeout(() => el.classList.add('oculto'), 3200);
+}
 
 let edadesMostradas = '';
 function actualizarTodo(conPanel) {
   $('#reloj').textContent = mmss(T);
   $('#linea').value = Math.round(T / P.meta.duracion * 1000);
   dibujar();
-  const firma = P.jugadores.map((j, i) => edadDe(i, T)).join(',') + visibles.join(',');
+  const firma = P.jugadores.map((j, i) => edadDe(i, T)).join(',');
   if (firma !== edadesMostradas) { edadesMostradas = firma; pintarJugadores(); }
   if (conPanel) pintarPanel();
 }
@@ -590,6 +748,22 @@ function pintarPanel(forzar) {
     if (!forzar && firma === firmaPanel) return; firmaPanel = firma;
     const lista = P.importantes.filter(e => e[2] === 'chat' || e[2] === 'rendicion' || e[2] === 'edad');
     panel.innerHTML = lista.length ? lista.map(e => filaEvento(e, true)).join('') : '<div class="vacio">Nadie escribió en el chat.</div>';
+  } else if (pestana === 'ayuda') {
+    if (!forzar && firmaPanel === 'a') return; firmaPanel = 'a';
+    panel.innerHTML = `<p class="ayuda" style="margin-top:10px">Cómo leer el mapa:</p><div class="leyenda">
+      <span style="font-size:22px">🎨</span><span>El <b>color</b> es el jugador: ${P.jugadores.map(j => `<b style="color:${colorDe(j)}">${esc(j.nombre)}</b>`).join(', ')}.</span>
+      <span style="font-size:22px">🧑‍🌾</span><span><b>Aldeanos</b>: ropa marrón con faja de color; mueven la herramienta cuando trabajan.</span>
+      <span style="font-size:22px">🗡️</span><span><b>Soldados</b>: cuerpo del color del jugador, con lanza o espada. Los <b>arqueros</b> llevan arco y tiran flechas.</span>
+      <span style="font-size:22px">🐎</span><span><b>Caballería</b>: jinete sobre un caballo marrón.</span>
+      <span style="font-size:22px">🛞</span><span><b>Asedio</b>: carro de madera con ruedas. <b>Barcos</b>: con vela del color del jugador.</span>
+      <span style="font-size:22px">🏗️</span><span><b>Andamios y barra verde</b>: edificio en construcción.</span>
+      <span style="font-size:22px">✨</span><span><b>Chispas</b>: pelea cuerpo a cuerpo.</span>
+      <span style="font-size:22px">🔥</span><span><b>Fuego</b>: un edificio está siendo atacado.</span>
+      <span style="font-size:22px">⭕</span><span><b>Círculos</b>: el jugador acaba de dar una orden en ese lugar.</span>
+      <span style="font-size:22px">🌲</span><span>Árboles, <b style="color:#f2c72e">oro</b>, <b style="color:#b9bec4">piedra</b>, <b style="color:#e05d9b">bayas</b> y animales. Los árboles y animales que se recolectan desaparecen.</span>
+    </div>
+    <p class="ayuda"><b>Gestos:</b> arrastrá para moverte, pellizcá para acercar, doble toque para hacer zoom, tocá algo para ver qué es. Tocá el minimapa para ir a ese lugar, o el nombre de un jugador para ir a su base. ⤢ = pantalla completa (mejor con el teléfono acostado).</p>
+    <p class="ayuda">La repetición guarda solo las órdenes que dio cada jugador, no lo que pasó en las peleas. Por eso las unidades van a donde se les ordenó, el tipo de las unidades militares se deduce de lo que entrenó cada jugador, y los edificios destruidos no desaparecen.</p>`;
   } else if (pestana === 'resumen') {
     if (!forzar && firmaPanel === 'r') return; firmaPanel = 'r';
     const m = P.meta;
@@ -607,7 +781,7 @@ function pintarPanel(forzar) {
     }).join('') + `<div class="tarjeta"><h3>Partida</h3><div class="datos">
       <span>Mapa</span><span>${esc(m.mapa)} (${m.dim}×${m.dim})</span><span>Duración</span><span>${mmss(m.duracion)}</span>
       ${m.fecha ? `<span>Fecha</span><span>${new Date(m.fecha).toLocaleString('es')}</span>` : ''}
-      <span>Tipo</span><span>${esc(m.tipo)}${m.rankeada ? ' · Ranked' : ''}</span><span>Población</span><span>${esc(m.poblacion)}</span>
+      <span>Tipo</span><span>${esc(m.tipo)}${m.rankeada ? ' · Ranked' : ''}</span>${m.poblacion ? `<span>Población</span><span>${esc(m.poblacion)}</span>` : ""}
       <span>Versión</span><span>${esc(m.version)}</span><span>Archivo</span><span style="word-break:break-all">${esc(P.archivo || '')}</span></div></div>
       <p class="ayuda">El mapa muestra edificios cuando se da la orden de construir y unidades según las órdenes que reciben. Las repeticiones de AoE II solo guardan órdenes, no el resultado de las peleas, así que las posiciones son aproximadas y los edificios destruidos no desaparecen.</p>`;
   }

@@ -1,8 +1,8 @@
 // Primero intenta traer la última versión; sin conexión usa la copia guardada.
 // Python (Pyodide) viene del CDN y no cambia: se guarda una vez y se usa siempre desde la caché.
-const CACHE = 'aoe2-repeticiones-v2';
+const CACHE = 'aoe2-repeticiones-v3';
 const CDN = 'https://cdn.jsdelivr.net/pyodide/';
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'worker.js', 'manifest.webmanifest', 'icon-192.png']))); self.skipWaiting(); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'worker.js', 'motor.js', 'manifest.webmanifest', 'icon-192.png']))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('aoe2-repeticiones-v') && k !== CACHE) await caches.delete(k);
   await self.clients.claim();
