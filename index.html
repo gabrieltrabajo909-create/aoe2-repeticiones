@@ -9,25 +9,626 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root { --fondo: #16130f; --texto: #1c1f24; --tarjeta: #fff; }
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100dvh; font: 17px/1.5 system-ui, sans-serif; background: var(--fondo); color: var(--texto);
-         padding: max(24px, env(safe-area-inset-top)) 16px 24px; }
-  h1 { margin: 0 0 16px; }
-  .tarjeta { background: var(--tarjeta); border-radius: 14px; padding: 16px; }
+  :root { --fondo: #16130f; --panel: #221d17; --borde: #3a3128; --texto: #efe6d6; --suave: #a89a85; --oro: #e2b04a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.45 system-ui, sans-serif; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); min-height: 100dvh; }
+  button, select { font: inherit; color: inherit; }
+  .oculto { display: none !important; }
+
+  /* Pantalla de inicio */
+  #inicio { padding: 28px 18px; max-width: 560px; margin: 0 auto; }
+  #inicio h1 { font-size: 26px; margin: 8px 0 4px; color: var(--oro); letter-spacing: .3px; }
+  #inicio p { color: var(--suave); margin: 0 0 18px; }
+  .boton { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 16px; border-radius: 14px;
+           background: var(--oro); color: #231a08; font-weight: 700; font-size: 17px; border: 0; cursor: pointer; }
+  .boton.sec { background: var(--panel); color: var(--texto); border: 1px solid var(--borde); font-weight: 600; }
+  #estado { margin: 16px 0; padding: 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--borde); }
+  #estado.error { border-color: #a33; color: #ffb4a8; }
+  .girar { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--suave); border-top-color: var(--oro); border-radius: 50%;
+           animation: g 0.8s linear infinite; vertical-align: -2px; margin-right: 8px; }
+  @keyframes g { to { transform: rotate(360deg); } }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--suave); margin: 26px 0 8px; font-weight: 600; }
+  .reciente { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 12px 14px; background: var(--panel);
+              border: 1px solid var(--borde); border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
+  .reciente small { color: var(--suave); display: block; }
+  .reciente .x { background: none; border: 0; color: var(--suave); font-size: 20px; padding: 0 4px; cursor: pointer; }
+  .ayuda { color: var(--suave); font-size: 14px; }
+  .ayuda li { margin-bottom: 6px; }
+
+  /* Visor */
+  #visor { display: flex; flex-direction: column; height: 100dvh; max-width: 900px; margin: 0 auto; }
+  #barra { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--borde); }
+  #barra .titulo { flex: 1; min-width: 0; }
+  #barra .titulo b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #barra .titulo small { color: var(--suave); }
+  .icono { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 6px 10px; cursor: pointer; }
+  #jugadores { display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto; scrollbar-width: none; }
+  .chip { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--panel);
+          border: 1px solid var(--borde); white-space: nowrap; font-size: 13px; cursor: pointer; }
+  .chip.apagado { opacity: .35; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .chip .edad { color: var(--oro); font-weight: 700; font-size: 11px; }
+  #lienzoCaja { position: relative; flex: 0 0 auto; height: min(62vw, 46dvh); touch-action: none; background: #0d0b09; overflow: hidden; }
+  #lienzo { width: 100%; height: 100%; display: block; }
+  #reloj { position: absolute; left: 10px; top: 8px; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 8px; font-variant-numeric: tabular-nums; font-weight: 700; }
+  #aviso { position: absolute; right: 8px; bottom: 6px; color: rgba(255,255,255,.45); font-size: 11px; pointer-events: none; }
+  #centrar { position: absolute; right: 8px; top: 8px; }
+  #controles { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px; }
+  #play { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--oro); color: #231a08; font-size: 18px; font-weight: 900; cursor: pointer; flex: none; }
+  #lineaCaja { position: relative; flex: 1; height: 44px; }
+  #linea { position: absolute; inset: 0; width: 100%; margin: 0; accent-color: var(--oro); }
+  #marcas { position: absolute; left: 8px; right: 8px; top: 2px; height: 8px; pointer-events: none; }
+  #marcas span { position: absolute; width: 3px; height: 8px; border-radius: 2px; transform: translateX(-1px); }
+  #velocidad { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 6px; }
+  #pestanas { display: flex; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--borde); }
+  #pestanas button { flex: 1; background: none; border: 0; padding: 8px 4px; border-bottom: 2px solid transparent; color: var(--suave); cursor: pointer; font-weight: 600; }
+  #pestanas button.activa { color: var(--texto); border-bottom-color: var(--oro); }
+  #panel { flex: 1; overflow-y: auto; padding: 6px 10px 20px; -webkit-overflow-scrolling: touch; }
+  .fila { display: flex; gap: 10px; align-items: baseline; padding: 6px 4px; border-bottom: 1px solid #2a241d; cursor: pointer; }
+  .fila .t { color: var(--suave); font-variant-numeric: tabular-nums; font-size: 13px; width: 44px; flex: none; }
+  .fila .q { flex: 1; min-width: 0; }
+  .fila.futuro { opacity: .35; }
+  .fila.edad { background: rgba(226,176,74,.1); }
+  .filtros { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .filtros button { background: var(--panel); border: 1px solid var(--borde); border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+  .filtros button.activa { background: var(--oro); color: #231a08; border-color: var(--oro); font-weight: 700; }
+  .tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 12px; margin: 8px 0; }
+  .tarjeta h3 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .datos { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 14px; }
+  .datos span:nth-child(odd) { color: var(--suave); }
+  .vacio { color: var(--suave); padding: 16px 4px; }
 </style>
 </head>
 <body>
-<h1>Repeticiones AoE2</h1>
-<div class="tarjeta">
-  <p>Tu app nueva. Edita <code>index.html</code> y vuelve a subir con <code>./publicar.sh aoe2-repeticiones</code>.</p>
-</div>
-<script>
-  // Los datos se guardan en el teléfono con localStorage.
-  const guardar = (k, v) => localStorage.setItem('aoe2-repeticiones:' + k, JSON.stringify(v));
-  const leer = (k, def) => JSON.parse(localStorage.getItem('aoe2-repeticiones:' + k) ?? 'null') ?? def;
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+<section id="inicio">
+  <h1>⚔️ Repeticiones AoE2</h1>
+  <p>Mirá tus partidas de Age of Empires II desde el teléfono: mapa animado, orden de construcción, subidas de edad y chat.</p>
+  <label class="boton" for="archivo">📂 Abrir repetición (.aoe2record)</label>
+  <input id="archivo" type="file" class="oculto">
+  <div id="estado" class="oculto"></div>
+  <div id="recientesCaja" class="oculto">
+    <h2>Recientes</h2>
+    <div id="recientes"></div>
+  </div>
+  <h2>Cómo pasar la repetición al teléfono</h2>
+  <ul class="ayuda">
+    <li>En la PC están en <code>Documentos\My Games\Age of Empires 2 DE\&lt;número&gt;\savegame</code>.</li>
+    <li>Mandátela por WhatsApp, Telegram, Drive o mail, y abrila acá con el botón.</li>
+    <li>Con la app instalada, también podés usar <b>Compartir → Repeticiones AoE2</b> desde otra app.</li>
+    <li>Sirven también los <b>.zip</b> que se descargan de aoe2insights o AoE2 Companion.</li>
+    <li>La primera vez tarda un poco más (descarga el lector). Después funciona más rápido.</li>
+  </ul>
+</section>
+
+<section id="visor" class="oculto">
+  <div id="barra">
+    <button class="icono" id="volver" aria-label="Volver">←</button>
+    <div class="titulo"><b id="tituloPartida"></b><small id="subtituloPartida"></small></div>
+  </div>
+  <div id="jugadores"></div>
+  <div id="lienzoCaja">
+    <canvas id="lienzo"></canvas>
+    <div id="reloj">0:00</div>
+    <button class="icono" id="centrar" aria-label="Centrar mapa">⤢</button>
+    <div id="aviso">Posiciones aproximadas según las órdenes</div>
+  </div>
+  <div id="controles">
+    <button id="play" aria-label="Reproducir">▶</button>
+    <div id="lineaCaja"><div id="marcas"></div><input id="linea" type="range" min="0" max="1000" value="0" step="1"></div>
+    <select id="velocidad" aria-label="Velocidad">
+      <option value="1">1×</option><option value="2">2×</option><option value="5">5×</option>
+      <option value="10" selected>10×</option><option value="20">20×</option><option value="50">50×</option>
+    </select>
+  </div>
+  <div id="pestanas">
+    <button data-p="eventos" class="activa">En vivo</button>
+    <button data-p="orden">Construcción</button>
+    <button data-p="chat">Chat</button>
+    <button data-p="resumen">Resumen</button>
+  </div>
+  <div id="panel"></div>
+</section>
+
+<script>
+const SLUG = 'aoe2-repeticiones';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+
+// ---------- Traducciones ----------
+const COLORES = ['#3d6cff', '#ff3b30', '#2fc94a', '#ffd60a', '#35d0d0', '#b55cff', '#b0b0b0', '#ff8c1a'];
+const colorDe = j => COLORES[(j && j.color != null ? j.color : 6) % 8];
+const CIVS = { Britons: 'Britanos', Franks: 'Francos', Goths: 'Godos', Teutons: 'Teutones', Japanese: 'Japoneses', Chinese: 'Chinos',
+  Byzantines: 'Bizantinos', Persians: 'Persas', Saracens: 'Sarracenos', Turks: 'Turcos', Vikings: 'Vikingos', Mongols: 'Mongoles',
+  Celts: 'Celtas', Spanish: 'Españoles', Aztecs: 'Aztecas', Mayans: 'Mayas', Huns: 'Hunos', Koreans: 'Coreanos', Italians: 'Italianos',
+  Indians: 'Indios', Hindustanis: 'Indostanos', Incas: 'Incas', Magyars: 'Magiares', Slavs: 'Eslavos', Portuguese: 'Portugueses',
+  Ethiopians: 'Etíopes', Malians: 'Malienses', Berbers: 'Bereberes', Khmer: 'Jemeres', Malay: 'Malayos', Burmese: 'Birmanos',
+  Vietnamese: 'Vietnamitas', Bulgarians: 'Búlgaros', Tatars: 'Tártaros', Cumans: 'Cumanos', Lithuanians: 'Lituanos',
+  Burgundians: 'Borgoñones', Sicilians: 'Sicilianos', Poles: 'Polacos', Bohemians: 'Bohemios', Dravidians: 'Drávidas',
+  Bengalis: 'Bengalíes', Gurjaras: 'Gurjaras', Romans: 'Romanos', Armenians: 'Armenios', Georgians: 'Georgianos',
+  Achaemenids: 'Aqueménidas', Athenians: 'Atenienses', Spartans: 'Espartanos', Shu: 'Shu', Wei: 'Wei', Wu: 'Wu',
+  Khitans: 'Kitán', Jurchens: 'Yurchen' };
+const NOMBRES = { 'Town Center': 'Centro urbano', House: 'Casa', Mill: 'Molino', 'Lumber Camp': 'Campamento maderero',
+  'Mining Camp': 'Campamento minero', Farm: 'Granja', Barracks: 'Cuartel', 'Archery Range': 'Galería de tiro', Stable: 'Establo',
+  Blacksmith: 'Herrería', Market: 'Mercado', Monastery: 'Monasterio', University: 'Universidad', 'Siege Workshop': 'Taller de asedio',
+  Castle: 'Castillo', Dock: 'Puerto', 'Fish Trap': 'Trampa para peces', Outpost: 'Puesto de avanzada', 'Watch Tower': 'Torre de vigilancia',
+  'Guard Tower': 'Torre de guardia', Keep: 'Torreón', 'Bombard Tower': 'Torre de bombardeo', 'Palisade Wall': 'Empalizada',
+  'Stone Wall': 'Muralla de piedra', 'Palisade Gate': 'Puerta de empalizada', Gate: 'Puerta', Wonder: 'Maravilla', Krepost: 'Krepost',
+  Donjon: 'Torre del homenaje', Feitoria: 'Factoría', Caravanserai: 'Caravasar', Harbor: 'Puerto fortificado', 'Mule Cart': 'Carro de mula',
+  Folwark: 'Folwark', Pasture: 'Pastizal', Villager: 'Aldeano', 'Scout Cavalry': 'Caballería de exploración', Militia: 'Milicia',
+  'Man-at-Arms': 'Soldado', 'Long Swordsman': 'Espadachín', Spearman: 'Lancero', Pikeman: 'Piquero', Archer: 'Arquero',
+  Crossbowman: 'Ballestero', Skirmisher: 'Hostigador', 'Elite Skirmisher': 'Hostigador de élite', 'Cavalry Archer': 'Arquero a caballo',
+  'Knight': 'Caballero', 'Light Cavalry': 'Caballería ligera', Monk: 'Monje', 'Battering Ram': 'Ariete', Mangonel: 'Mangonel',
+  'Scorpion': 'Escorpión', Trebuchet: 'Trebuchet', 'Fishing Ship': 'Barco pesquero', 'Trade Cart': 'Carreta de comercio',
+  'Trade Cog': 'Coca mercante', Galley: 'Galera', 'Fire Galley': 'Galera de fuego', 'Demolition Raft': 'Balsa de demolición',
+  'Transport Ship': 'Barco de transporte', 'Camel Rider': 'Jinete en camello', 'Eagle Scout': 'Explorador águila',
+  'Feudal Age': 'Edad Feudal', 'Castle Age': 'Edad de los Castillos', 'Imperial Age': 'Edad Imperial', Loom: 'Telar',
+  Wheelbarrow: 'Carretilla', 'Hand Cart': 'Carro de mano', 'Double-Bit Axe': 'Hacha de doble filo', 'Bow Saw': 'Sierra de arco',
+  'Two-Man Saw': 'Sierra de dos hombres', 'Horse Collar': 'Collera', 'Heavy Plow': 'Arado pesado', 'Crop Rotation': 'Rotación de cultivos',
+  'Gold Mining': 'Minería de oro', 'Stone Mining': 'Minería de piedra', 'Gold Shaft Mining': 'Pozo de oro',
+  'Town Watch': 'Vigilancia urbana', 'Town Patrol': 'Patrulla urbana', Fletching: 'Emplumado', 'Bodkin Arrow': 'Flecha punzón',
+  Bracer: 'Brazal', Forging: 'Forja', 'Iron Casting': 'Fundición de hierro', 'Blast Furnace': 'Alto horno',
+  'Scale Mail Armor': 'Armadura de escamas', 'Chain Mail Armor': 'Cota de malla', 'Plate Mail Armor': 'Armadura de placas',
+  'Scale Barding Armor': 'Barda de escamas', 'Chain Barding Armor': 'Barda de malla', 'Plate Barding Armor': 'Barda de placas',
+  'Padded Archer Armor': 'Armadura acolchada', 'Leather Archer Armor': 'Armadura de cuero', 'Ring Archer Armor': 'Armadura de anillos',
+  Ballistics: 'Balística', Conscription: 'Conscripción', Husbandry: 'Ganadería', Bloodlines: 'Linajes', Thumb_Ring: 'Anillo de pulgar',
+  'Thumb Ring': 'Anillo de pulgar', Squires: 'Escuderos', Masonry: 'Albañilería', Architecture: 'Arquitectura', Chemistry: 'Química',
+  'Murder Holes': 'Troneras', Treadmill_Crane: 'Grúa', 'Treadmill Crane': 'Grúa', Caravan: 'Caravana', Guilds: 'Gremios',
+  Banking: 'Banca', Coinage: 'Acuñación', Cartography: 'Cartografía', Redemption: 'Redención', Atonement: 'Expiación',
+  Sanctity: 'Santidad', Fervor: 'Fervor', Theocracy: 'Teocracia', 'Hoardings': 'Matacanes', Sappers: 'Zapadores',
+  Supplies: 'Suministros', Gambesons: 'Gambesones', Arson: 'Incendio provocado', 'Parthian Tactics': 'Tácticas partas' };
+const tr = s => s == null ? '' : (NOMBRES[s] || s);
+const EDADES = { FEUDAL_AGE: 'Edad Feudal', CASTLE_AGE: 'Edad de los Castillos', IMPERIAL_AGE: 'Edad Imperial', DARK_AGE: 'Edad Oscura' };
+const EDAD_CORTA = { FEUDAL_AGE: 'II', CASTLE_AGE: 'III', IMPERIAL_AGE: 'IV' };
+const TAMANO = { 'Town Center': 4, Castle: 4, Wonder: 5, Farm: 3, Barracks: 3, 'Archery Range': 3, Stable: 3, 'Siege Workshop': 4,
+  Monastery: 3, University: 3, Market: 4, Blacksmith: 3, Dock: 3, Krepost: 3, Feitoria: 3, Caravanserai: 3, Harbor: 3, Folwark: 3,
+  Pasture: 3, Outpost: 1, 'Watch Tower': 1, 'Guard Tower': 1, Keep: 1, 'Bombard Tower': 1, 'Fish Trap': 3, Donjon: 2 };
+
+// ---------- Colores del terreno ----------
+// Usa los colores del minimapa del juego; si falta alguno, un verde de pasto.
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function colorTerreno(p, i, x, y) {
+  const dim = p.meta.dim, t = p.terreno[i], c = p.colores && p.colores[t];
+  if (!c) return [51, 151, 39];
+  const a = p.altura[i], vecino = x > 0 && y > 0 ? p.altura[i - dim - 1] : a;
+  const k = a > vecino ? 0 : a < vecino ? 2 : 1;
+  return hexRgb(c[k] || c[1]);
+}
+const COLOR_GAIA = { arbol: '#0b4d0b', oro: '#f2c72e', piedra: '#9aa0a6', bayas: '#e05d9b', reliquia: '#ffffff', pez: '#7fd3ff', animal: '#e8d8b0' };
+
+// ---------- Estado ----------
+let P = null;            // partida leída
+let T = 0;               // tiempo actual en ms de juego
+let jugando = false, ultimoCuadro = 0;
+let visibles = [];       // jugadores visibles en el mapa
+let pestana = 'eventos';
+let filtroOrden = { jugador: 0, tipos: new Set(['edificio', 'unidad', 'tecnologia']) };
+const vista = { zoom: 1, px: 0, py: 0 };
+let terrenoImg = null;
+
+// ---------- Lector (Web Worker con Python) ----------
+let worker = null, esperando = null;
+function lector() {
+  if (worker) return worker;
+  worker = new Worker('worker.js');
+  worker.onmessage = e => {
+    const d = e.data;
+    if (d.estado && esperando) mostrarEstado(d.estado, true);
+    if (d.error && esperando) { esperando.rej(new Error(d.error)); esperando = null; }
+    if (d.resultado && esperando) { esperando.res(d.resultado); esperando = null; }
+  };
+  return worker;
+}
+function leerArchivo(buf) {
+  return new Promise((res, rej) => { esperando = { res, rej }; lector().postMessage({ archivo: buf }, [buf]); });
+}
+function mostrarEstado(txt, cargando, error) {
+  const e = $('#estado'); e.classList.remove('oculto'); e.classList.toggle('error', !!error);
+  e.innerHTML = (cargando ? '<span class="girar"></span>' : '') + esc(txt);
+}
+
+async function abrirArchivo(archivo) {
+  if (!archivo) return;
+  mostrarEstado('Preparando…', true);
+  try {
+    const json = await leerArchivo(await archivo.arrayBuffer());
+    const partida = JSON.parse(json);
+    partida.archivo = archivo.name || 'repeticion.aoe2record';
+    $('#estado').classList.add('oculto');
+    await guardarReciente(partida);
+    mostrarPartida(partida);
+  } catch (err) {
+    console.error(err);
+    const msg = String(err.message || err);
+    const corto = msg.split('\n').filter(Boolean).slice(-1)[0] || msg;
+    mostrarEstado('No pude leer esta repetición. ¿Es un archivo .aoe2record de Age of Empires II? Detalle: ' + corto.slice(0, 300), false, true);
+  }
+}
+$('#archivo').addEventListener('change', e => { abrirArchivo(e.target.files[0]); e.target.value = ''; });
+
+// ---------- Recientes (IndexedDB) ----------
+function db() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(SLUG, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('partidas', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function tx(modo, fn) {
+  const d = await db();
+  return new Promise((res, rej) => { const t = d.transaction('partidas', modo); const st = t.objectStore('partidas');
+    const out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); });
+}
+async function guardarReciente(p) {
+  try {
+    p.id = p.id || (p.meta.fecha || '') + '|' + p.jugadores.map(j => j.nombre).join('|') + '|' + p.meta.duracion;
+    p.vista = Date.now();
+    await tx('readwrite', st => st.put(p));
+    const todas = await tx('readonly', st => st.getAll());
+    todas.sort((a, b) => b.vista - a.vista).slice(8).forEach(v => tx('readwrite', st => st.delete(v.id)));
+  } catch (e) { console.warn(e); }
+}
+async function pintarRecientes() {
+  let todas = [];
+  try { todas = await tx('readonly', st => st.getAll()); } catch (e) { }
+  todas.sort((a, b) => b.vista - a.vista);
+  $('#recientesCaja').classList.toggle('oculto', !todas.length);
+  $('#recientes').innerHTML = todas.map(p => `<div class="reciente" data-id="${esc(p.id)}"><div>
+      <b>${p.jugadores.map(j => esc(j.nombre)).join(' vs ')}</b>
+      <small>${esc(p.meta.mapa)} · ${mmss(p.meta.duracion)}${p.meta.fecha ? ' · ' + new Date(p.meta.fecha).toLocaleDateString('es') : ''}</small></div>
+      <button class="x" data-borrar="${esc(p.id)}" aria-label="Quitar">×</button></div>`).join('');
+}
+$('#recientes').addEventListener('click', async e => {
+  const b = e.target.closest('[data-borrar]');
+  if (b) { e.stopPropagation(); await tx('readwrite', st => st.delete(b.dataset.borrar)); pintarRecientes(); return; }
+  const r = e.target.closest('.reciente'); if (!r) return;
+  const p = await tx('readonly', st => st.get(r.dataset.id));
+  if (p) { p.vista = Date.now(); tx('readwrite', st => st.put(p)); mostrarPartida(p); }
+});
+
+// ---------- Preparar la partida ----------
+function preparar(p) {
+  const dim = p.meta.dim;
+  // Edificios: aparecen cuando se da la orden de construir.
+  p.edificios = [];
+  p.jugadores.forEach((j, i) => {
+    const vistos = [];
+    for (const [x, y, nombre, id] of j.obj) {
+      if (!TAMANO[nombre] && !/Wall|Gate|House|Camp|Mill|Dock/.test(nombre)) continue;
+      if (vistos.some(v => v.nombre === nombre && Math.hypot(v.x - x, v.y - y) < 3)) continue; // el CU viene en varias partes
+      const e = { t: 0, j: i, x, y, nombre, tam: /Wall|Gate/.test(nombre) ? 1 : (TAMANO[nombre] || 2) };
+      vistos.push(e); p.edificios.push(e);
+    }
+  });
+  for (const ev of p.eventos) {
+    const [t, j, tipo, x, y, txt, ids, extra] = ev;
+    if (tipo === 'edificio' && x != null) p.edificios.push({ t, j, x, y, nombre: txt, tam: TAMANO[txt] || 2 });
+    if (tipo === 'muro' && x != null) p.edificios.push({ t, j, x, y, x2: extra && extra[0] != null ? extra[0] : x, y2: extra && extra[1] != null ? extra[1] : y, nombre: txt, muro: true });
+  }
+  // Unidades: se siguen por las órdenes que reciben (destino de cada orden).
+  const VEL = 1.1 / 1000; // casillas por ms
+  const inicio = new Map();
+  p.jugadores.forEach((j, i) => { for (const [x, y, nombre, id] of j.obj) if (id != null && !TAMANO[nombre] && !/Wall|Gate|House|Flare/.test(nombre)) inicio.set(id, { x, y, j: i }); });
+  const pistas = new Map();
+  const borrados = new Map();
+  const cercano = (j, t, x, y) => { // edificio propio más cercano: de ahí salió la unidad
+    let mejor = null, d = 1e9;
+    for (const e of p.edificios) if (e.j === j && e.t <= t && !e.muro && e.nombre !== 'Farm' && e.nombre !== 'House') {
+      const k = Math.hypot(e.x - x, e.y - y); if (k < d) { d = k; mejor = e; } }
+    const jj = p.jugadores[j];
+    return mejor ? { x: mejor.x, y: mejor.y } : (jj && jj.pos ? { x: jj.pos[0], y: jj.pos[1] } : { x, y });
+  };
+  for (const ev of p.eventos) {
+    const [t, j, tipo, x, y, txt, ids] = ev;
+    if (tipo === 'borrar') { for (const id of ids) borrados.set(id, t); continue; }
+    if (!(tipo === 'mover' || tipo === 'edificio' || tipo === 'muro') || x == null || !ids || !ids.length) continue;
+    ids.forEach((id, k) => {
+      let pi = pistas.get(id);
+      // Se reparten un poco alrededor del destino para que no queden todas en un punto.
+      const ang = k * 2.399, rad = ids.length > 1 ? 0.6 * Math.sqrt(k) : 0;
+      const dest = { x: x + Math.cos(ang) * rad, y: y + Math.sin(ang) * rad };
+      if (!pi) {
+        const ini = inicio.get(id);
+        const desde = ini ? { x: ini.x, y: ini.y } : cercano(j, t, x, y);
+        pi = { j, segs: [], desde0: !!ini, ini: desde };
+        pistas.set(id, pi);
+      }
+      const prev = pi.segs.length ? posEn(pi.segs, t) : pi.ini;
+      const d = Math.hypot(dest.x - prev.x, dest.y - prev.y);
+      pi.segs.push({ t, x0: prev.x, y0: prev.y, x1: dest.x, y1: dest.y, dur: d / VEL });
+    });
+  }
+  // Unidades iniciales que nunca recibieron órdenes
+  for (const [id, ini] of inicio) if (!pistas.has(id)) pistas.set(id, { j: ini.j, segs: [], desde0: true, ini: { x: ini.x, y: ini.y } });
+  p.unidades = [];
+  for (const [id, pi] of pistas) {
+    const ult = pi.segs[pi.segs.length - 1];
+    const fin = ult ? ult.t + ult.dur : 0;
+    p.unidades.push({ j: pi.j, segs: pi.segs, ini: pi.ini, desde: pi.desde0 ? 0 : pi.segs[0].t, hasta: Math.min(borrados.get(id) ?? 1e12, Math.max(fin + 150000, pi.desde0 && !ult ? 240000 : 0)) });
+  }
+  p.mueve = p.eventos.filter(e => e[2] === 'mover');
+  p.importantes = p.eventos.filter(e => ['edificio', 'muro', 'tecnologia', 'unidad', 'chat', 'rendicion', 'mercado'].includes(e[2]));
+  for (const [t, j, edad] of p.edades) p.importantes.push([t, j, 'edad', null, null, edad, [], null]);
+  p.importantes.sort((a, b) => a[0] - b[0]);
+  // Terreno pre-dibujado (4 px por casilla)
+  const K = 4, c = document.createElement('canvas'); c.width = c.height = dim * K;
+  const g = c.getContext('2d'); const img = g.createImageData(dim * K, dim * K);
+  for (let y = 0; y < dim; y++) for (let x = 0; x < dim; x++) {
+    const i = y * dim + x; const col = colorTerreno(p, i, x, y);
+    for (let yy = 0; yy < K; yy++) for (let xx = 0; xx < K; xx++) {
+      const o = ((y * K + yy) * dim * K + x * K + xx) * 4; img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255; }
+  }
+  g.putImageData(img, 0, 0);
+  for (const [x, y, k] of p.gaia) {
+    g.fillStyle = COLOR_GAIA[k] || '#000';
+    const s = k === 'arbol' ? 4 : k === 'reliquia' ? 5 : 4;
+    g.fillRect(x * K - s / 2, y * K - s / 2, s, s);
+  }
+  terrenoImg = c;
+}
+function posEn(segs, t) {
+  let lo = 0, hi = segs.length - 1, k = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (segs[m].t <= t) { k = m; lo = m + 1; } else hi = m - 1; }
+  if (k < 0) return { x: segs[0].x0, y: segs[0].y0 };
+  const s = segs[k]; const f = s.dur > 0 ? Math.min(1, (t - s.t) / s.dur) : 1;
+  return { x: s.x0 + (s.x1 - s.x0) * f, y: s.y0 + (s.y1 - s.y0) * f };
+}
+
+// ---------- Mostrar ----------
+function mostrarPartida(p) {
+  P = p; T = 0; jugando = false;
+  preparar(p);
+  visibles = p.jugadores.map(() => true);
+  filtroOrden.jugador = 0;
+  $('#inicio').classList.add('oculto'); $('#visor').classList.remove('oculto');
+  const nombres = p.jugadores.map(j => j.nombre);
+  $('#tituloPartida').textContent = nombres.length === 2 ? nombres.join(' vs ') : p.meta.mapa;
+  $('#subtituloPartida').textContent = `${p.meta.mapa} · ${mmss(p.meta.duracion)}${p.meta.rankeada ? ' · Ranked' : ''}`;
+  $('#marcas').innerHTML = p.edades.map(([t, j, e]) => `<span title="${esc(EDADES[e])}" style="left:${t / p.meta.duracion * 100}%;background:${colorDe(p.jugadores[j])}"></span>`).join('');
+  vista.zoom = 1; vista.px = 0; vista.py = 0;
+  history.pushState({ visor: 1 }, '');
+  ajustarLienzo(); actualizarTodo(true);
+}
+function volverInicio() { jugando = false; $('#visor').classList.add('oculto'); $('#inicio').classList.remove('oculto'); pintarRecientes(); }
+$('#volver').onclick = () => history.back();
+window.addEventListener('popstate', () => { if (!$('#visor').classList.contains('oculto')) volverInicio(); });
+
+function edadDe(j, t) {
+  let e = null; for (const [tt, jj, ed] of P.edades) if (jj === j && tt <= t) e = ed; return e;
+}
+function pintarJugadores() {
+  $('#jugadores').innerHTML = P.jugadores.map((j, i) => {
+    const e = edadDe(i, T);
+    return `<div class="chip ${visibles[i] ? '' : 'apagado'}" data-i="${i}"><span class="punto" style="background:${colorDe(j)}"></span>
+      ${esc(j.nombre)} <span style="color:var(--suave)">${esc(CIVS[j.civ] || j.civ || '')}</span>${e ? ` <span class="edad">${EDAD_CORTA[e]}</span>` : ''}</div>`;
+  }).join('');
+}
+$('#jugadores').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; const i = +c.dataset.i; visibles[i] = !visibles[i]; pintarJugadores(); dibujar(); });
+
+// ---------- Lienzo ----------
+const lienzo = $('#lienzo'), ctx = lienzo.getContext('2d');
+let dpr = 1;
+function ajustarLienzo() {
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  const r = lienzo.getBoundingClientRect();
+  lienzo.width = Math.round(r.width * dpr); lienzo.height = Math.round(r.height * dpr);
+  dibujar();
+}
+window.addEventListener('resize', () => P && ajustarLienzo());
+function matriz() {
+  const W = lienzo.width, H = lienzo.height, dim = P.meta.dim;
+  const s = Math.min(W / (dim * Math.SQRT2), (H * 2) / (dim * Math.SQRT2)) * 0.96;
+  return new DOMMatrix().translate(W / 2 + vista.px * dpr, H / 2 + vista.py * dpr).scale(vista.zoom).scale(1, 0.5).rotate(-45).scale(s).translate(-dim / 2, -dim / 2);
+}
+function dibujar() {
+  if (!P) return;
+  const W = lienzo.width, H = lienzo.height, dim = P.meta.dim;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  const M = matriz();
+  const a2s = (x, y) => ({ x: M.a * x + M.c * y + M.e, y: M.b * x + M.d * y + M.f });
+  // terreno
+  ctx.setTransform(M); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(terrenoImg, 0, 0, dim, dim);
+  // edificios
+  for (const e of P.edificios) {
+    if (e.t > T || !visibles[e.j]) continue;
+    const col = colorDe(P.jugadores[e.j]);
+    const nuevo = T - e.t < 2000 * vel();
+    if (e.muro) {
+      ctx.strokeStyle = col; ctx.lineWidth = 0.8; ctx.lineCap = 'square';
+      ctx.beginPath(); ctx.moveTo(e.x + .5, e.y + .5); ctx.lineTo(e.x2 + .5, e.y2 + .5); ctx.stroke();
+    } else {
+      const h = e.tam / 2;
+      ctx.fillStyle = e.nombre === 'Farm' ? 'rgba(196,160,70,.75)' : col;
+      ctx.fillRect(e.x - h, e.y - h, e.tam, e.tam);
+      ctx.lineWidth = 0.18; ctx.strokeStyle = nuevo ? '#fff' : 'rgba(0,0,0,.7)'; ctx.strokeRect(e.x - h, e.y - h, e.tam, e.tam);
+      if (e.nombre === 'Farm') { ctx.strokeStyle = col; ctx.lineWidth = 0.3; ctx.strokeRect(e.x - h + .3, e.y - h + .3, e.tam - .6, e.tam - .6); }
+    }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // letras para edificios clave
+  const z = vista.zoom;
+  ctx.font = `700 ${Math.round(9 * dpr * Math.min(2, Math.max(1, z * 0.8)))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const e of P.edificios) {
+    if (e.t > T || !visibles[e.j]) continue;
+    const l = e.nombre === 'Town Center' ? 'CU' : e.nombre === 'Castle' ? 'C' : e.nombre === 'Wonder' ? 'M' : e.nombre === 'Krepost' ? 'K' : null;
+    if (!l) continue; const q = a2s(e.x, e.y);
+    ctx.fillStyle = '#000'; ctx.fillText(l, q.x + dpr, q.y + dpr); ctx.fillStyle = '#fff'; ctx.fillText(l, q.x, q.y);
+  }
+  // unidades
+  const r = Math.max(1.6, Math.min(4, 1.6 * z)) * dpr;
+  for (const u of P.unidades) {
+    if (T < u.desde || T > u.hasta || !visibles[u.j]) continue;
+    const pos = u.segs.length && T >= u.segs[0].t ? posEn(u.segs, T) : u.ini;
+    const q = a2s(pos.x, pos.y);
+    const fade = Math.min(1, (u.hasta - T) / 30000);
+    ctx.globalAlpha = Math.max(0.25, fade);
+    ctx.fillStyle = colorDe(P.jugadores[u.j]);
+    ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 7); ctx.fill();
+    ctx.lineWidth = 0.6 * dpr; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // órdenes recientes (círculos que se abren)
+  const ventana = 2500 * vel();
+  let lo = buscar(P.mueve, T - ventana);
+  for (let i = lo; i < P.mueve.length && P.mueve[i][0] <= T; i++) {
+    const [t, j, , x, y, , ids, tipo] = P.mueve[i]; if (!visibles[j]) continue;
+    const f = (T - t) / ventana; const q = a2s(x, y);
+    ctx.globalAlpha = 1 - f; ctx.strokeStyle = tipo === 'Order' || tipo === 'Attack Move' ? '#fff' : colorDe(P.jugadores[j]);
+    ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(q.x, q.y, (3 + f * 10) * dpr, 0, 7); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+function buscar(arr, t) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m][0] < t) lo = m + 1; else hi = m; } return lo; }
+const vel = () => +$('#velocidad').value;
+
+// Gestos: arrastrar para mover, pellizcar para hacer zoom, doble toque para centrar.
+const dedos = new Map(); let ultToque = 0;
+const caja = $('#lienzoCaja');
+caja.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; caja.setPointerCapture(e.pointerId); dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const ahora = Date.now(); if (dedos.size === 1 && ahora - ultToque < 300) centrar(); ultToque = ahora; });
+caja.addEventListener('pointermove', e => {
+  if (!dedos.has(e.pointerId)) return;
+  const antes = [...dedos.values()].map(d => ({ ...d }));
+  dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const ahora = [...dedos.values()];
+  if (ahora.length === 1) { vista.px += ahora[0].x - antes[0].x; vista.py += ahora[0].y - antes[0].y; }
+  else if (ahora.length >= 2) {
+    const d0 = Math.hypot(antes[0].x - antes[1].x, antes[0].y - antes[1].y), d1 = Math.hypot(ahora[0].x - ahora[1].x, ahora[0].y - ahora[1].y);
+    const m0 = { x: (antes[0].x + antes[1].x) / 2, y: (antes[0].y + antes[1].y) / 2 }, m1 = { x: (ahora[0].x + ahora[1].x) / 2, y: (ahora[0].y + ahora[1].y) / 2 };
+    zoomEn(m0, d1 / (d0 || 1)); vista.px += m1.x - m0.x; vista.py += m1.y - m0.y;
+  }
+  dibujar();
+});
+const soltar = e => dedos.delete(e.pointerId);
+caja.addEventListener('pointerup', soltar); caja.addEventListener('pointercancel', soltar);
+caja.addEventListener('wheel', e => { e.preventDefault(); zoomEn({ x: e.clientX, y: e.clientY }, e.deltaY < 0 ? 1.15 : 1 / 1.15); dibujar(); }, { passive: false });
+function zoomEn(pt, k) {
+  const r = caja.getBoundingClientRect(); const nz = Math.max(1, Math.min(8, vista.zoom * k)); k = nz / vista.zoom;
+  const cx = pt.x - r.left - r.width / 2, cy = pt.y - r.top - r.height / 2;
+  vista.px = cx - (cx - vista.px) * k; vista.py = cy - (cy - vista.py) * k; vista.zoom = nz;
+  if (nz === 1) { vista.px = 0; vista.py = 0; }
+}
+function centrar() { vista.zoom = 1; vista.px = 0; vista.py = 0; dibujar(); }
+$('#centrar').onclick = centrar;
+
+// ---------- Reproducción ----------
+$('#play').onclick = () => { if (T >= P.meta.duracion) T = 0; jugando = !jugando; ultimoCuadro = performance.now(); actualizarBoton(); if (jugando) requestAnimationFrame(cuadro); };
+function actualizarBoton() { $('#play').textContent = jugando ? '❚❚' : '▶'; }
+let ultimoPanel = 0;
+function cuadro(ahora) {
+  if (!jugando) return;
+  T += (ahora - ultimoCuadro) * vel(); ultimoCuadro = ahora;
+  if (T >= P.meta.duracion) { T = P.meta.duracion; jugando = false; actualizarBoton(); }
+  actualizarTodo(ahora - ultimoPanel > 400); if (ahora - ultimoPanel > 400) ultimoPanel = ahora;
+  if (jugando) requestAnimationFrame(cuadro);
+}
+$('#linea').addEventListener('input', e => { T = e.target.value / 1000 * P.meta.duracion; actualizarTodo(true); });
+$('#velocidad').addEventListener('change', () => dibujar());
+function irA(t) { T = Math.max(0, Math.min(P.meta.duracion, t)); actualizarTodo(true); }
+
+let edadesMostradas = '';
+function actualizarTodo(conPanel) {
+  $('#reloj').textContent = mmss(T);
+  $('#linea').value = Math.round(T / P.meta.duracion * 1000);
+  dibujar();
+  const firma = P.jugadores.map((j, i) => edadDe(i, T)).join(',') + visibles.join(',');
+  if (firma !== edadesMostradas) { edadesMostradas = firma; pintarJugadores(); }
+  if (conPanel) pintarPanel();
+}
+
+// ---------- Paneles ----------
+$('#pestanas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  pestana = b.dataset.p; document.querySelectorAll('#pestanas button').forEach(x => x.classList.toggle('activa', x === b));
+  $('#panel').scrollTop = 0; pintarPanel(true); });
+$('#panel').addEventListener('click', e => {
+  const f = e.target.closest('[data-t]'); if (f) { irA(+f.dataset.t); return; }
+  const fj = e.target.closest('[data-fj]'); if (fj) { filtroOrden.jugador = +fj.dataset.fj; pintarPanel(true); return; }
+  const ft = e.target.closest('[data-ft]'); if (ft) { const k = ft.dataset.ft; filtroOrden.tipos.has(k) ? filtroOrden.tipos.delete(k) : filtroOrden.tipos.add(k); pintarPanel(true); }
+});
+const ICONO = { edificio: '🏠', muro: '🧱', tecnologia: '📜', unidad: '👤', chat: '💬', rendicion: '🏳️', mercado: '⚖️', edad: '⬆️' };
+function textoEvento(ev) {
+  const [t, j, tipo, , , txt, , extra] = ev;
+  if (tipo === 'edificio') return 'Construye ' + tr(txt);
+  if (tipo === 'muro') return tr(txt || 'Muro');
+  if (tipo === 'tecnologia') return 'Investiga ' + tr(txt);
+  if (tipo === 'unidad') return 'Entrena ' + (extra > 1 ? extra + '× ' : '') + tr(txt);
+  if (tipo === 'chat') return '“' + txt + '”';
+  if (tipo === 'rendicion') return 'Se rinde';
+  if (tipo === 'mercado') return txt.replace('Food', 'comida').replace('Wood', 'madera').replace('Stone', 'piedra').replace('Gold', 'oro');
+  if (tipo === 'edad') return 'Llega a la ' + EDADES[txt];
+  return txt;
+}
+function filaEvento(ev, conJugador) {
+  const j = P.jugadores[ev[1]];
+  return `<div class="fila ${ev[0] > T ? 'futuro' : ''} ${ev[2] === 'edad' ? 'edad' : ''}" data-t="${ev[0]}"><span class="t">${mmss(ev[0])}</span>
+    <span class="q">${ICONO[ev[2]] || ''} ${conJugador && j ? `<b style="color:${colorDe(j)}">${esc(j.nombre)}</b> ` : ''}${esc(textoEvento(ev))}</span></div>`;
+}
+let firmaPanel = '';
+function pintarPanel(forzar) {
+  if (!P) return;
+  const panel = $('#panel');
+  if (pestana === 'eventos') {
+    const k = buscar(P.importantes, T + 1);
+    const lista = P.importantes.slice(Math.max(0, k - 40), k).filter(e => e[2] !== 'chat' || true).reverse();
+    const firma = 'e' + k + visibles.join();
+    if (!forzar && firma === firmaPanel) return; firmaPanel = firma;
+    const vis = lista.filter(e => visibles[e[1]] !== false);
+    panel.innerHTML = vis.length ? vis.map(e => filaEvento(e, true)).join('') : '<div class="vacio">Dale ▶ para empezar. Acá vas a ver lo que hace cada jugador.</div>';
+  } else if (pestana === 'orden') {
+    const firma = 'o' + filtroOrden.jugador + [...filtroOrden.tipos].join() + (forzar ? Math.random() : Math.floor(T / 5000));
+    if (firma === firmaPanel) return; firmaPanel = firma;
+    const lista = P.importantes.filter(e => e[1] === filtroOrden.jugador && (filtroOrden.tipos.has(e[2]) || e[2] === 'edad' || (e[2] === 'muro' && filtroOrden.tipos.has('edificio'))));
+    panel.innerHTML = `<div class="filtros">${P.jugadores.map((j, i) => `<button data-fj="${i}" class="${i === filtroOrden.jugador ? 'activa' : ''}">${esc(j.nombre)}</button>`).join('')}</div>
+      <div class="filtros">${[['edificio', 'Edificios'], ['unidad', 'Unidades'], ['tecnologia', 'Tecnologías']].map(([k, n]) => `<button data-ft="${k}" class="${filtroOrden.tipos.has(k) ? 'activa' : ''}">${n}</button>`).join('')}</div>`
+      + (lista.length ? lista.map(e => filaEvento(e, false)).join('') : '<div class="vacio">No hay nada para mostrar con estos filtros.</div>');
+  } else if (pestana === 'chat') {
+    const firma = 'c' + buscar(P.importantes, T + 1);
+    if (!forzar && firma === firmaPanel) return; firmaPanel = firma;
+    const lista = P.importantes.filter(e => e[2] === 'chat' || e[2] === 'rendicion' || e[2] === 'edad');
+    panel.innerHTML = lista.length ? lista.map(e => filaEvento(e, true)).join('') : '<div class="vacio">Nadie escribió en el chat.</div>';
+  } else if (pestana === 'resumen') {
+    if (!forzar && firmaPanel === 'r') return; firmaPanel = 'r';
+    const m = P.meta;
+    const cuenta = (j, tipo) => P.eventos.filter(e => e[1] === j && e[2] === tipo).length;
+    panel.innerHTML = P.jugadores.map((j, i) => {
+      const ed = P.edades.filter(e => e[1] === i);
+      return `<div class="tarjeta"><h3><span class="punto" style="background:${colorDe(j)}"></span>${esc(j.nombre)} ${j.gano ? '🏆' : ''}</h3>
+      <div class="datos"><span>Civilización</span><span>${esc(CIVS[j.civ] || j.civ)}</span>
+      ${j.equipo != null && P.jugadores.length > 2 ? `<span>Equipo</span><span>${esc(j.equipo)}</span>` : ''}
+      <span>Resultado</span><span>${j.gano ? 'Ganó' : j.gano === false ? 'Perdió' : '—'}</span>
+      ${j.eapm ? `<span>eAPM</span><span>${j.eapm}</span>` : ''}
+      ${ed.map(([t, , e]) => `<span>${esc(EDADES[e])}</span><span data-t="${t}" style="cursor:pointer;text-decoration:underline dotted">${mmss(t)}</span>`).join('')}
+      <span>Edificios</span><span>${cuenta(i, 'edificio')}</span><span>Unidades entrenadas</span><span>${P.eventos.filter(e => e[1] === i && e[2] === 'unidad').reduce((a, e) => a + (e[7] || 1), 0)}</span>
+      <span>Tecnologías</span><span>${cuenta(i, 'tecnologia')}</span></div></div>`;
+    }).join('') + `<div class="tarjeta"><h3>Partida</h3><div class="datos">
+      <span>Mapa</span><span>${esc(m.mapa)} (${m.dim}×${m.dim})</span><span>Duración</span><span>${mmss(m.duracion)}</span>
+      ${m.fecha ? `<span>Fecha</span><span>${new Date(m.fecha).toLocaleString('es')}</span>` : ''}
+      <span>Tipo</span><span>${esc(m.tipo)}${m.rankeada ? ' · Ranked' : ''}</span><span>Población</span><span>${esc(m.poblacion)}</span>
+      <span>Versión</span><span>${esc(m.version)}</span><span>Archivo</span><span style="word-break:break-all">${esc(P.archivo || '')}</span></div></div>
+      <p class="ayuda">El mapa muestra edificios cuando se da la orden de construir y unidades según las órdenes que reciben. Las repeticiones de AoE II solo guardan órdenes, no el resultado de las peleas, así que las posiciones son aproximadas y los edificios destruidos no desaparecen.</p>`;
+  }
+}
+
+// ---------- Archivo compartido desde otra app ----------
+async function revisarCompartido() {
+  if (!new URLSearchParams(location.search).has('compartido')) return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const c = await caches.open(SLUG + '-compartido');
+    const r = await c.match('archivo');
+    if (r) { const b = await r.blob(); await c.delete('archivo'); abrirArchivo(new File([b], decodeURIComponent(r.headers.get('X-Nombre') || 'compartido.aoe2record'))); }
+  } catch (e) { mostrarEstado('No pude abrir el archivo compartido.', false, true); }
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+pintarRecientes();
+revisarCompartido();
+// Precarga el lector en segundo plano para que la primera repetición abra más rápido.
+setTimeout(() => { try { lector().postMessage({}); } catch (e) { } }, 1500);
 </script>
 </body>
 </html>
