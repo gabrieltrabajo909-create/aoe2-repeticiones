@@ -111,7 +111,7 @@ def leer(datos):
         pass
     altura = [t.elevation for t in m.map.tiles]
 
-    eventos = []  # [t_ms, jugador, tipo, x, y, texto, ids, extra]
+    eventos = []  # [t_ms, jugador, tipo, x, y, texto, ids, extra, objetivo]
     for e in m.inputs:
         if e.player is None or e.type in (None, 'Error'):
             continue
@@ -123,15 +123,18 @@ def leer(datos):
         if e.position is not None:
             x, y = round(e.position.x, 2), round(e.position.y, 2)
         tipo = e.type
+        tid = pl.get('target_id')
+        tid = tid if isinstance(tid, int) and 0 < tid < 2000000 else None
+        n0 = len(eventos)
         if tipo == 'Build':
             eventos.append([t, j, 'edificio', x, y, e.param or pl.get('building'), ids, None])
         elif tipo == 'Wall':
             eventos.append([t, j, 'muro', x, y, e.param or pl.get('building'), ids,
                             [pl.get('x_end'), pl.get('y_end')]])
         elif tipo == 'Research':
-            eventos.append([t, j, 'tecnologia', None, None, e.param or pl.get('technology'), [], None])
+            eventos.append([t, j, 'tecnologia', None, None, e.param or pl.get('technology'), ids[:4], None])
         elif tipo == 'Queue':
-            eventos.append([t, j, 'unidad', None, None, e.param or pl.get('unit'), [], pl.get('amount', 1)])
+            eventos.append([t, j, 'unidad', None, None, e.param or pl.get('unit'), ids[:4], pl.get('amount', 1)])
         elif tipo == 'Chat':
             eventos.append([t, j, 'chat', None, None, pl.get('message', ''), [], None])
         elif tipo == 'Resign':
@@ -144,8 +147,11 @@ def leer(datos):
             eventos.append([t, j, 'mover', x, y, e.param, ids, 'Repair'])
         elif tipo in MUEVEN and x is not None:
             eventos.append([t, j, 'mover', x, y, e.param if tipo != 'Move' else None, ids, tipo])
-        elif x is not None:
+        elif x is not None or ids or tid:
             eventos.append([t, j, 'otro', x, y, tipo + (' ' + e.param if e.param else ''), ids, None])
+        # objeto al que apunta la orden (para saber qué se atacó)
+        if len(eventos) > n0:
+            eventos[-1].append(tid)
 
     # Chat que mgz guarda aparte (por si no vino en inputs)
     if not any(ev[2] == 'chat' for ev in eventos):

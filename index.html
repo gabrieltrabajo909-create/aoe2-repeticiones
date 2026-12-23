@@ -201,6 +201,15 @@ const NOMBRES = { 'Town Center': 'Centro urbano', House: 'Casa', Mill: 'Molino',
   Sanctity: 'Santidad', Fervor: 'Fervor', Theocracy: 'Teocracia', 'Hoardings': 'Matacanes', Sappers: 'Zapadores',
   Supplies: 'Suministros', Gambesons: 'Gambesones', Arson: 'Incendio provocado', 'Parthian Tactics': 'Tácticas partas' };
 const tr = s => s == null ? '' : (NOMBRES[s] || s);
+// Arquitectura de cada civilización (grupos parecidos a los del juego)
+const GRUPO_CIV = {
+  mediterraneo: ['Byzantines', 'Italians', 'Portuguese', 'Spanish', 'Sicilians', 'Romans', 'Georgians', 'Armenians', 'Athenians', 'Spartans', 'Macedonians', 'Thracians'],
+  norte: ['Vikings', 'Slavs', 'Lithuanians', 'Poles', 'Bohemians', 'Bulgarians', 'Goths', 'Huns', 'Magyars', 'Cumans', 'Tatars', 'Danes'],
+  oriental: ['Japanese', 'Chinese', 'Koreans', 'Vietnamese', 'Khmer', 'Malay', 'Burmese', 'Mongols', 'Jurchens', 'Khitans', 'Shu', 'Wei', 'Wu'],
+  desierto: ['Saracens', 'Persians', 'Turks', 'Berbers', 'Malians', 'Ethiopians', 'Hindustanis', 'Indians', 'Dravidians', 'Bengalis', 'Gurjaras', 'Achaemenids', 'Puru'],
+  meso: ['Aztecs', 'Mayans', 'Incas'],
+};
+const estiloCiv = civ => { for (const [g, l] of Object.entries(GRUPO_CIV)) if (l.includes(civ)) return g; return 'europeo'; };
 const EDADES = { FEUDAL_AGE: 'Edad Feudal', CASTLE_AGE: 'Edad de los Castillos', IMPERIAL_AGE: 'Edad Imperial', DARK_AGE: 'Edad Oscura' };
 const EDAD_CORTA = { FEUDAL_AGE: 'II', CASTLE_AGE: 'III', IMPERIAL_AGE: 'IV' };
 const TAMANO = { 'Town Center': 4, Castle: 4, Wonder: 5, Farm: 3, Barracks: 3, 'Archery Range': 3, Stable: 3, 'Siege Workshop': 4,
@@ -308,6 +317,124 @@ $('#recientes').addEventListener('click', async e => {
   if (p) { p.vista = Date.now(); tx('readwrite', st => st.put(p)); mostrarPartida(p); }
 });
 
+// ---------- Destrucción de edificios y muerte de unidades ----------
+// La repetición no guarda cuándo muere algo; se deduce con varias pistas:
+//  · el dueño lo borró (Supr)
+//  · se construyó otro edificio encima (el anterior ya no estaba)
+//  · un enemigo lo atacó o estuvo rodeado de enemigos, y su dueño nunca más lo usó
+const VIDA = { House: 110, Farm: 1e9, Pasture: 1e9, 'Fish Trap': 1e9, 'Town Center': 900, Castle: 2000, Krepost: 900, Wonder: 4000, Mill: 200,
+  'Lumber Camp': 180, 'Mining Camp': 180, 'Mule Cart': 80, Outpost: 60, 'Watch Tower': 300, 'Guard Tower': 400, Keep: 500, 'Bombard Tower': 500,
+  Donjon: 450, Dock: 300, Market: 400, Monastery: 400, University: 400, Blacksmith: 350, Barracks: 400, 'Archery Range': 400, Stable: 400,
+  'Siege Workshop': 400 };
+const vidaDe = ed => ed.casillas ? (ed.def.muro === 'empalizada' ? 45 : /Gate/.test(ed.nombre) ? 450 : 220) : (VIDA[ed.nombre] || 300);
+const DANO_EDIFICIO = { asedio: 7, infanteria: 1, caballeria: .9, explorador: .5, arquero: .25, jinete: .25, barco: 2, monje: 0, aldeano: 0 };
+function inferirDestrucciones(p) {
+  const PASO = 5000, fin = p.meta.duracion;
+  const clave = (x, y) => Math.floor(x) * 8192 + Math.floor(y);
+  const celdas = new Map();
+  for (const ed of p.edificios) {
+    ed.muerte = Infinity; ed.ultUso = ed.t; ed.ataques = []; ed.expo = 0;
+    if (ed.casillas) { ed.muertes = ed.casillas.map(() => Infinity); ed.expoC = ed.casillas.map(() => 0); }
+    const h = ed.casillas ? 0 : (ed.def.t || 2) / 2;
+    ed.caja = ed.casillas ? null : [ed.x - h, ed.y - h, ed.x + h, ed.y + h];
+    const pts = ed.casillas ? ed.casillas.map(([x, y]) => [x, y]) : [];
+    if (!ed.casillas) for (let x = Math.floor(ed.x - h + .01); x < ed.x + h - .01; x++) for (let y = Math.floor(ed.y - h + .01); y < ed.y + h - .01; y++) pts.push([x + .5, y + .5]);
+    for (const [x, y] of pts) { const k = clave(x, y); (celdas.get(k) || celdas.set(k, []).get(k)).push(ed); }
+  }
+  const vivoEn = (ed, t) => ed.t <= t && ed.muerte > t;
+  const enPunto = (x, y, t) => (celdas.get(clave(x, y)) || []).filter(ed => vivoEn(ed, t));
+
+  // 1) Edificio nuevo encima de otro: el de abajo ya no estaba.
+  const orden = [...p.edificios].filter(e => e.t > 0).sort((a, b) => a.t - b.t);
+  for (const nuevo of orden) {
+    const pts = nuevo.casillas || [[nuevo.x, nuevo.y]];
+    const vistos = new Set();
+    for (const [x, y] of pts) for (const viejo of (celdas.get(clave(x, y)) || [])) {
+      if (viejo === nuevo || viejo.t >= nuevo.t || vistos.has(viejo)) continue; vistos.add(viejo);
+      if (viejo.casillas) { viejo.casillas.forEach(([cx, cy], i) => { if (Math.floor(cx) === Math.floor(x) && Math.floor(cy) === Math.floor(y)) viejo.muertes[i] = Math.min(viejo.muertes[i], nuevo.t); }); continue; }
+      if (nuevo.casillas) { if (/Farm|Pasture/.test(viejo.nombre)) continue; }
+      const a = viejo.caja, b = nuevo.caja || [x - .5, y - .5, x + .5, y + .5];
+      const ov = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+      const area = Math.min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]));
+      if (ov >= area * .45) viejo.muerte = Math.min(viejo.muerte, nuevo.t);
+    }
+  }
+
+  // 2) Referencias por número de objeto: uso del dueño, ataques enemigos, borrados.
+  const porId = new Map();
+  p.jugadores.forEach((j, i) => { for (const [x, y, nombre, id] of j.obj) if (id != null && ES_EDIFICIO.test(nombre)) { const ed = enPunto(x, y, 0).find(e => e.j === i); if (ed) porId.set(id, ed); } });
+  const uPorId = new Map(p.unidades.map(u => [u.id, u]));
+  for (const u of p.unidades) { u.muerte = Infinity; u.ultOrden = u.segs.length ? u.segs[u.segs.length - 1].t : 0; u.ataques = []; u.expo = 0; }
+  for (const ev of p.eventos) {
+    const [t, j, tipo, x, y, txt, ids, extra, tid] = ev;
+    for (const id of ids || []) {
+      const ed = porId.get(id);
+      if (ed && ed.j === j) { if (tipo === 'borrar') ed.muerte = Math.min(ed.muerte, t); else ed.ultUso = Math.max(ed.ultUso, t); }
+      const u = uPorId.get(id);
+      if (u && u.j === j) { if (tipo === 'borrar') u.muerte = Math.min(u.muerte, t); else u.ultOrden = Math.max(u.ultOrden, t); }
+    }
+    if (tid) {
+      const u = uPorId.get(tid);
+      if (u) { if (u.j === j) u.ultOrden = Math.max(u.ultOrden, t); else if (enemigos(j, u.j)) u.ataques.push(t); continue; }
+      let ed = porId.get(tid);
+      if (!ed && x != null) { ed = enPunto(x, y, t)[0]; if (ed) porId.set(tid, ed); }
+      if (ed) {
+        if (ed.j === j) ed.ultUso = Math.max(ed.ultUso, t);
+        else if (enemigos(j, ed.j)) { ed.ataques.push(t); if (ed.casillas && x != null) (ed.golpes || (ed.golpes = [])).push([t, x, y]); }
+      }
+    }
+  }
+
+  // 3) Simulación cada 5 s: quién quedó rodeado de enemigos después de su última orden.
+  const C = 4, militar = u => u.clase !== 'aldeano' && u.clase !== 'monje';
+  for (const u of p.unidades) u.atkPend = u.ataques.filter(t => t > u.ultOrden);
+  for (let t = PASO; t <= fin; t += PASO) {
+    const vivos = [], grilla = new Map();
+    for (const u of p.unidades) {
+      if (t < u.desde || u.muerte <= t) continue;
+      const pos = u.segs.length && t >= u.segs[0].t ? posEn(u.segs, t) : u.ini;
+      const v = { u, x: pos.x, y: pos.y }; vivos.push(v);
+      const k = Math.floor(pos.x / C) * 8192 + Math.floor(pos.y / C); (grilla.get(k) || grilla.set(k, []).get(k)).push(v);
+    }
+    const cerca = (x, y, r, fn) => { const gx = Math.floor(x / C), gy = Math.floor(y / C), n = Math.ceil(r / C);
+      for (let dx = -n; dx <= n; dx++) for (let dy = -n; dy <= n; dy++) for (const v of grilla.get((gx + dx) * 8192 + gy + dy) || []) if (Math.abs(v.x - x) <= r && Math.abs(v.y - y) <= r) fn(v); };
+    // unidades
+    for (const v of vivos) {
+      const u = v.u; if (t <= u.ultOrden + 3000) continue;
+      let golpe = 0;
+      cerca(v.x, v.y, 2.2, w => { if (militar(w.u) && enemigos(w.u.j, u.j)) golpe += w.u.clase === 'arquero' || w.u.clase === 'jinete' ? .6 : 1; });
+      if (golpe) { u.expo += golpe; u.ultCombate = t; }
+      for (const ta of u.atkPend) if (ta > t - PASO && ta <= t) u.expo += 1.5;
+      if (u.expo >= (u.clase === 'aldeano' ? 2 : u.clase === 'asedio' ? 5 : 3.5)) u.muerte = t;
+    }
+    // edificios
+    for (const ed of p.edificios) {
+      if (!vivoEn(ed, t) || /Farm|Pasture|Fish Trap/.test(ed.nombre)) continue;
+      if (ed.casillas) {
+        ed.casillas.forEach(([x, y], i) => {
+          if (ed.muertes[i] <= t || t <= ed.ultUso) return;
+          let d = 0; cerca(x, y, 1.6, w => { if (enemigos(w.u.j, ed.j)) d += DANO_EDIFICIO[w.u.clase] || 0; });
+          for (const [tg, gx, gy] of ed.golpes || []) if (tg > t - PASO && tg <= t && Math.abs(gx - x) < 1.5 && Math.abs(gy - y) < 1.5) d += 3;
+          ed.expoC[i] += d * PASO / 1000;
+          if (ed.expoC[i] >= vidaDe(ed)) ed.muertes[i] = t;
+        });
+        if (ed.muertes.every(m => m <= t)) ed.muerte = t;
+        continue;
+      }
+      if (t <= ed.ultUso) continue;
+      const r = (ed.def.t || 2) / 2 + 1.4;
+      let d = 0; cerca(ed.x, ed.y, r, w => { if (enemigos(w.u.j, ed.j)) d += DANO_EDIFICIO[w.u.clase] || 0; });
+      for (const ta of ed.ataques) if (ta > t - PASO && ta <= t && ta > ed.ultUso) d += 2.5;
+      ed.expo += d * PASO / 1000;
+      if (d) ed.ultAtaque = t;
+      if (ed.expo >= vidaDe(ed)) ed.muerte = t;
+    }
+  }
+  // Las unidades viven hasta su muerte (o el final si no hay pistas)
+  for (const u of p.unidades) u.hasta = u.muerte === Infinity ? 1e12 : u.muerte + 9000;
+  p.muertos = { edificios: p.edificios.filter(e => e.muerte < Infinity).length, unidades: p.unidades.filter(u => u.muerte < Infinity).length };
+}
+
 // ---------- Preparar la partida ----------
 const ES_EDIFICIO = /Town Center|Wall|Gate|House|Camp|Mill|Dock|Tower|Castle|Barracks|Range|Stable|Blacksmith|Market|Monastery|University|Workshop|Wonder|Outpost|Krepost|Donjon|Farm|Keep|Harbor|Feitoria|Caravanserai|Folwark|Pasture/;
 function casillasMuro(x0, y0, x1, y1) {
@@ -387,7 +514,7 @@ function preparar(p) {
       if (k === 'construir' || k === 'recolectar') pi.aldeano = true;
       const prev = pi.segs.length ? posEn(pi.segs, t) : pi.ini;
       const d = Math.hypot(dest.x - prev.x, dest.y - prev.y);
-      pi.segs.push({ t, x0: prev.x, y0: prev.y, x1: dest.x, y1: dest.y, dur: d / VEL, k });
+      pi.segs.push({ t, x0: prev.x, y0: prev.y, x1: dest.x, y1: dest.y, dur: d / VEL, k, obj: txt });
     });
   }
   for (const [id, ini] of inicio) if (!pistas.has(id)) pistas.set(id, { j: ini.j, segs: [], desde0: true, ini: { x: ini.x, y: ini.y }, nombre: ini.nombre });
@@ -413,9 +540,11 @@ function preparar(p) {
     p.unidades.push({ id, j: pi.j, segs: pi.segs, ini: pi.ini, clase, nombre, desde: pi.desde0 ? 0 : pi.segs[0].t,
       hasta: Math.min(borrados.get(id) ?? 1e12, Math.max(fin + 150000, pi.desde0 && !ult ? 240000 : 0)) });
   }
+  inferirDestrucciones(p);
   p.importantes = p.eventos.filter(e => ['edificio', 'muro', 'tecnologia', 'unidad', 'chat', 'rendicion', 'mercado'].includes(e[2]));
   for (const [t, j, edad] of p.edades) p.importantes.push([t, j, 'edad', null, null, edad, [], null]);
   p.importantes.sort((a, b) => a[0] - b[0]);
+  p.jugadores.forEach(j => { j.estilo = estiloCiv(j.civ); });
   Motor.preparar(p);
 }
 function posEn(segs, t) {
@@ -432,22 +561,24 @@ function estadoUnidades(T) {
   const uds = [];
   for (const u of P.unidades) {
     if (T < u.desde || T > u.hasta || !visibles[u.j]) continue;
-    let x, y, mov = false, trab = false, dir = 1;
+    const caido = T >= u.muerte;
+    let x, y, mov = false, trab = false, dir = 1, obj = null;
     if (u.segs.length && T >= u.segs[0].t) {
       let lo = 0, hi = u.segs.length - 1, k = 0;
       while (lo <= hi) { const m = (lo + hi) >> 1; if (u.segs[m].t <= T) { k = m; lo = m + 1; } else hi = m - 1; }
       const s = u.segs[k], f = s.dur > 0 ? Math.min(1, (T - s.t) / s.dur) : 1;
       x = s.x0 + (s.x1 - s.x0) * f; y = s.y0 + (s.y1 - s.y0) * f;
-      mov = f < 1 && s.dur > 400; trab = !mov && (s.k === 'recolectar' || s.k === 'construir');
+      mov = f < 1 && s.dur > 400 && !caido; trab = !mov && !caido && (s.k === 'recolectar' || s.k === 'construir'); obj = s.k === 'construir' ? 'construir' : s.obj;
       dir = (s.x1 - s.x0) + (s.y1 - s.y0) >= 0 ? 1 : -1;
     } else { x = u.ini.x; y = u.ini.y; }
-    uds.push({ id: u.id, j: u.j, x, y, clase: u.clase, nombre: u.nombre, mov, trab, dir, pelea: false, blanco: null, alpha: Math.max(.3, Math.min(1, (u.hasta - T) / 30000)) });
+    uds.push({ id: u.id, j: u.j, x, y, clase: u.clase, nombre: u.nombre, mov, trab, dir, obj, caido, pelea: false, blanco: null,
+      alpha: caido ? Math.max(0, 1 - (T - u.muerte) / 9000) : 1 });
   }
   // Peleas: unidades militares con un enemigo cerca
   const grilla = new Map(), C = 4;
-  for (const u of uds) { const k = Math.floor(u.x / C) + ',' + Math.floor(u.y / C); (grilla.get(k) || grilla.set(k, []).get(k)).push(u); }
+  for (const u of uds) { if (u.caido) continue; const k = Math.floor(u.x / C) + ',' + Math.floor(u.y / C); (grilla.get(k) || grilla.set(k, []).get(k)).push(u); }
   for (const u of uds) {
-    if (u.clase === 'aldeano' || u.clase === 'monje') continue;
+    if (u.clase === 'aldeano' || u.clase === 'monje' || u.caido) continue;
     const alcance = u.clase === 'arquero' || u.clase === 'jinete' || u.clase === 'asedio' ? 5 : 1.3;
     let mejor = null, dm = alcance;
     const gx = Math.floor(u.x / C), gy = Math.floor(u.y / C);
@@ -498,7 +629,7 @@ function pintarJugadores() {
 }
 $('#jugadores').addEventListener('click', e => {
   const c = e.target.closest('.chip'); if (!c) return; const j = P.jugadores[+c.dataset.i];
-  const cu = P.edificios.find(ed => ed.j === +c.dataset.i && ed.nombre === 'Town Center');
+  const cu = P.edificios.find(ed => ed.j === +c.dataset.i && ed.nombre === 'Town Center' && !(ed.muerte <= T));
   const pos = cu ? [cu.x, cu.y] : j.pos; if (!pos) return;
   if (vista.zoom < (20 * dpr) / anchoCasilla1()) vista.zoom = Math.min(zoomMax(), (34 * dpr) / anchoCasilla1());
   centrarEn(pos[0], pos[1]); sucio = true;
@@ -534,6 +665,7 @@ function dibujar() {
   const M = matriz(), W = lienzo.width, H = lienzo.height;
   const uds = estadoUnidades(T);
   Motor.dibujar({ ctx, M, dpr, T, ahora: performance.now(), W, H, uds, nombres: verNombres, visibles, enemigos, traducir: tr,
+    estiloDe: j => Motor.ESTILOS[(P.jugadores[j] || {}).estilo || 'europeo'],
     colorDe: j => colorDe(P.jugadores[j]) });
   ultimasUds = uds;
   // órdenes recientes (círculos que se abren donde el jugador hizo clic)
@@ -614,13 +746,14 @@ function tocarMapa(cx, cy) {
   const M = matriz(), inv = M.inverse(), w = inv.transformPoint(new DOMPoint(x, y));
   let txt = null, mejor = 22 * dpr;
   for (const u of ultimasUds) {
+    if (u.caido) continue;
     const q = M.transformPoint(new DOMPoint(u.x, u.y)); const d = Math.hypot(q.x - x, q.y - (y + 8 * dpr));
     if (d < mejor) { mejor = d; const j = P.jugadores[u.j];
       const tipo = u.clase === 'aldeano' ? 'Aldeano' : u.nombre ? tr(u.nombre) + (P.unidades.find(z => z.id === u.id && !z.desde) ? '' : ' (aprox.)') : Motor.NOMBRE_CLASE[u.clase];
       txt = `<b style="color:${colorDe(j)}">${esc(j.nombre)}</b> · ${esc(tipo)}${u.pelea || u.blanco ? ' · ⚔️ peleando' : u.trab ? ' · trabajando' : u.mov ? ' · caminando' : ''}`; }
   }
   if (!txt) for (const ed of P.edificios) {
-    if (ed.t > T) continue;
+    if (ed.t > T || ed.muerte <= T) continue;
     const h = ed.casillas ? .7 : (ed.def.t || 2) / 2 + .3;
     const dentro = ed.casillas ? ed.casillas.some(([a, b]) => Math.abs(w.x - a) < h && Math.abs(w.y - b) < h) : Math.abs(w.x - ed.x) < h && Math.abs(w.y - ed.y) < h;
     if (dentro) { const j = P.jugadores[ed.j];
@@ -758,12 +891,14 @@ function pintarPanel(forzar) {
       <span style="font-size:22px">🛞</span><span><b>Asedio</b>: carro de madera con ruedas. <b>Barcos</b>: con vela del color del jugador.</span>
       <span style="font-size:22px">🏗️</span><span><b>Andamios y barra verde</b>: edificio en construcción.</span>
       <span style="font-size:22px">✨</span><span><b>Chispas</b>: pelea cuerpo a cuerpo.</span>
-      <span style="font-size:22px">🔥</span><span><b>Fuego</b>: un edificio está siendo atacado.</span>
+      <span style="font-size:22px">🔥</span><span><b>Fuego</b>: un edificio está siendo atacado. <b>Escombros</b>: fue destruido.</span>
+      <span style="font-size:22px">💀</span><span>Las unidades que mueren quedan tendidas un momento y desaparecen.</span>
+      <span style="font-size:22px">🏰</span><span>Cada civilización construye con su estilo: europeo, mediterráneo, nórdico, oriental, de desierto o mesoamericano.</span>
       <span style="font-size:22px">⭕</span><span><b>Círculos</b>: el jugador acaba de dar una orden en ese lugar.</span>
       <span style="font-size:22px">🌲</span><span>Árboles, <b style="color:#f2c72e">oro</b>, <b style="color:#b9bec4">piedra</b>, <b style="color:#e05d9b">bayas</b> y animales. Los árboles y animales que se recolectan desaparecen.</span>
     </div>
     <p class="ayuda"><b>Gestos:</b> arrastrá para moverte, pellizcá para acercar, doble toque para hacer zoom, tocá algo para ver qué es. Tocá el minimapa para ir a ese lugar, o el nombre de un jugador para ir a su base. ⤢ = pantalla completa (mejor con el teléfono acostado).</p>
-    <p class="ayuda">La repetición guarda solo las órdenes que dio cada jugador, no lo que pasó en las peleas. Por eso las unidades van a donde se les ordenó, el tipo de las unidades militares se deduce de lo que entrenó cada jugador, y los edificios destruidos no desaparecen.</p>`;
+    <p class="ayuda">La repetición guarda solo las órdenes que dio cada jugador, no lo que pasó en las peleas. Por eso las unidades van a donde se les ordenó, el tipo de las unidades militares se deduce de lo que entrenó cada jugador, y las muertes y destrucciones se deducen de los ataques: un edificio o unidad que fue atacado y que su dueño nunca más usó se considera destruido.</p>`;
   } else if (pestana === 'resumen') {
     if (!forzar && firmaPanel === 'r') return; firmaPanel = 'r';
     const m = P.meta;
